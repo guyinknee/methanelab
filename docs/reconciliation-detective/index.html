@@ -1,0 +1,1157 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    Reconciliation Detective · Highwood</title
+  ><link rel="icon" href="../assets/Highwood_Symbol_Dark.png" /><link rel="stylesheet" href="../assets/ui.css" /><style>
+    body {
+      background-image: linear-gradient(#1e1e1e08 1px, transparent 1px), linear-gradient(90deg, #1e1e1e08 1px, transparent 1px);
+      background-size: 64px 64px;
+    }
+    .folders {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 38px 26px;
+      margin-top: 26px;
+    }
+    .folder {
+      background: #fff;
+      border: 1px solid #cdd4ce;
+      box-shadow:
+        0 4px 1px #eef3ef,
+        0 5px 1px #cdd4ce,
+        0 12px 24px #1e1e1e09;
+      flex-direction: column;
+      align-items: start;
+      position: relative;
+      padding: 22px;
+      border-radius: 0 12px 12px 12px;
+    }
+    .folder:before {
+      content: "";
+      position: absolute;
+      top: -15px;
+      left: -1px;
+      width: 37%;
+      height: 14px;
+      border: 1px solid #cdd4ce;
+      border-bottom: 0;
+      border-radius: 9px 20px 0 0;
+      background: var(--green);
+    }
+    .folder:hover {
+      transform: translateY(-4px);
+    }
+    .sketch {
+      height: clamp(78px, 13vh, 155px);
+      width: 100%;
+      color: #254d2e;
+      background: repeating-linear-gradient(0deg, #dce8de 0px, #dce8de 1px, #f0f6f1 1px, #f0f6f1 12px);
+      padding: 4px;
+    }
+    .folder h3 {
+      font-size: clamp(17px, 1.7vw, 25px);
+    }
+    .folder:disabled {
+      opacity: 0.82;
+    }
+    .folder:disabled::before { background: #b9bfba; }
+    .work {
+      max-width: 1630px;
+      margin: auto;
+      padding: 20px 3vw 36px;
+    }
+    .scenegrid,
+    .filegrid {
+      display: grid;
+      grid-template-columns: 1fr 324px;
+      gap: 18px;
+    }
+    .scenegrid {
+      height: calc(100vh - 196px);
+      min-height: 470px;
+    }
+    .filegrid {
+      grid-template-columns: 285px 1fr;
+      align-items: start;
+    }
+    .scenegrid section {
+      min-height: 0;
+    }
+    .view {
+      min-height: 350px;
+    }
+    #over,
+    .time {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      background: #ffffffed;
+      pointer-events: none;
+    }
+    .time {
+      top: 16px;
+      bottom: auto;
+    }
+    .fact {
+      display: flex;
+      justify-content: space-between;
+      text-align: left;
+      line-height: 1.55;
+      font-weight: 400;
+      width: 100%;
+    }
+    .fact b {
+      color: var(--accent);
+      white-space: nowrap;
+      font-size: 11px;
+    }
+    .saved {
+      background: var(--tint);
+    }
+    .trend {
+      height: 132px;
+      align-items: end;
+      gap: 3px;
+    }
+    .trend button {
+      background: #4aa05b;
+      border: 0;
+      flex: 1;
+      border-radius: 3px 3px 0 0;
+      padding: 0;
+    }
+    .trend button:hover {
+      background: var(--ink);
+    }
+    .bar {
+      display: grid;
+      grid-template-columns: minmax(70px, 26%) 1fr 48px;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+    }
+    .bar small {
+      font-size: 11px;
+      word-break: break-word;
+    }
+    .bar div {
+      height: 33px;
+      position: relative;
+    }
+    .bar i {
+      height: 18px;
+      position: absolute;
+      top: 7px;
+      border-radius: 3px;
+    }
+    .plan {
+      flex-direction: column;
+    }
+    #name {
+      width: 146px;
+    }
+    .two .two {
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    }
+    @media (min-width: 921px) and (max-height: 830px) {
+      main:has(.folders) { padding-block: 22px; gap: 10px; }
+      .folders { margin-top: 22px; row-gap: 32px; }
+      .folder { padding-block: 16px; }
+      .sketch { height: clamp(64px, calc(40vh - 210px), 105px); }
+    }
+    @media (max-width: 920px) {
+      .folders {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .two {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <body>
+    <div id="app"></div>
+    <dialog id="modal"></dialog>
+    <script src="../assets/three-187.js"></script>
+    <script src="../assets/world-kit.js"></script>
+    <script src="../assets/ui.js"></script>
+    <script>
+      // Rates are kg CH4/h. A driver is [component,category,delta,hours,decisive evidence,site,optional].
+      const categories = [
+        "Emission factor wrong",
+        "Activity or count wrong",
+        "Missing source",
+        "Temporary event",
+        "Intermittent source",
+        "Measurement artefact",
+        "Unexplained",
+      ];
+      const actions = [
+        "Correct the factor",
+        "Update the count",
+        "Add the missing source",
+        "Record duration",
+        "Keep annual activity",
+        "Record a non-detect or artefact",
+        "Request more data",
+      ];
+      const calls = ["Explained", "Reconciled within uncertainty", "Unexplained · request more data"];
+      const labels = {
+        flare: "Flare",
+        pneumatics: "Pneumatic controllers",
+        "tank1-hatch": "Tank vapours",
+        "stuffing-box": "Fugitives",
+        engine: "Engine slip",
+        "tank3-hatch": "Tank 3 thief hatch",
+        "lact-0": "Fugitives",
+        "hot-pipe-section": "Heater",
+        dehydrator: "Glycol still vent",
+        "packing-1": "Rod packing",
+        "cap-1": "Fugitives",
+        blowdown: "Blowdown stack",
+        vru: "Vapour recovery downtime",
+        measurement: "Survey reading",
+        separator: "Separator relief",
+        neighbour: "Neighbour plume",
+      };
+      const cases = [
+        {
+          title: "The Quiet Flare",
+          sites: ["Pad 7"],
+          budget: 8,
+          time: "11:20",
+          reported: [17.5],
+          inventory: [{ flare: 0.3, pneumatics: 1.2, "tank1-hatch": 1.5, "stuffing-box": 0.6, engine: 0.4 }],
+          truth: [["flare", 3, 14.2, 9.5, ["ops", "trend", "survey"]]],
+          states: { flare: "Unlit" },
+          email:
+            "Our aircraft picked up a strong plume near the west fence. The pilot is lit now. Did we get the flare efficiency wrong?",
+          ops: [
+            "06:10   Pilot failure alarm · ignition lost",
+            "11:20   Inlet methane to flare stable at 14.5 kg/h",
+            "15:40   Pilot relit and confirmed",
+          ],
+          trend: ["Pilot thermocouple · °C", (h) => (h >= 7 && h <= 15 ? 23 : 826)],
+          plume: ["Flare tip · west fence"],
+          call: "I’m pretty sure the flare was lit when the plane passed.",
+          gas: "Flare inlet · 80% methane. Flow meter already corrected to methane.",
+          leak: "No outstanding changes to the fugitive register.",
+          lesson:
+            "Check the pilot at survey time first. The outage adds about 135 kg. Treating it as permanent would add 124 tonnes.",
+        },
+        {
+          title: "Open Hatch",
+          sites: ["Tank Battery 3"],
+          budget: 8,
+          time: "10:30",
+          drone: true,
+          reported: [9.6],
+          inventory: [{ "tank3-hatch": 1.4, pneumatics: 0.9, "lact-0": 0.5, "hot-pipe-section": 0.3 }],
+          truth: [["tank3-hatch", 3, 6, 7, ["ops", "orders", "survey"]]],
+          states: { "tank3-hatch": "Open" },
+          email:
+            "The tanks are routed to vapour recovery. A drone saw an unexpected plume above the roofline. Could it have been a short release?",
+          ops: [
+            "08:50   Vapour recovery online",
+            "09:00   Manual gauging started on tank 3",
+            "10:30   Tank 3 vapour balance shows 6 kg/h bypassing recovery",
+          ],
+          orders: ["16:00   Tank 3 thief hatch found open after gauging. Closed and checked."],
+          plume: ["Tank 3 roof"],
+          call: "The third tank was gauged before the drone arrived.",
+          lesson:
+            "Check when the hatch closed. Seven hours add 42 kg. A full year at that rate would add nearly 53 tonnes.",
+        },
+        {
+          title: "Not On The List",
+          sites: ["Compressor Station B"],
+          budget: 12,
+          time: "13:05",
+          reported: [22],
+          inventory: [{ engine: 3.5, "packing-1": 2.8, blowdown: 1.2, "cap-1": 1, pneumatics: 0.5 }],
+          truth: [
+            ["dehydrator", 2, 11, 0, ["inspect:dehydrator", "ogi:dehydrator", "meter:dehydrator"]],
+            ["engine", 0, 2, 0, ["calc", "inspect:engine"]],
+            ["blowdown", 4, -1.2, 0, ["ops"]],
+          ],
+          email:
+            "Station B has been running steadily. Walk the equipment list against the site and check whether every factor fits the installed model.",
+          ops: [
+            "00:00–24:00   Both units running. No blowdowns recorded.",
+            "13:05   Glycol circulation steady throughout the survey.",
+          ],
+          orders: ["Cooling fan bearings replaced last month."],
+          plume: ["Still vent and engine bank"],
+          call: "The glycol unit has been operating continuously since commissioning.",
+          lesson:
+            "Compare nameplates and inventory records. The missing vent adds 96.36 t/year and engine slip adds 17.52 t/year. Keep annual blowdowns separate from today’s snapshot.",
+        },
+        {
+          title: "Counting Problem",
+          sites: ["Pad 12"],
+          budget: 10,
+          time: "10:10",
+          reported: [7.8],
+          inventory: [{ pneumatics: 1.4, "tank1-hatch": 1, "stuffing-box": 0.4, engine: 0.2 }],
+          controllers: 15,
+          truth: [["pneumatics", 1, 3.85, 0, ["inspect:pneumatics", "list", "orders"]]],
+          email:
+            "We expanded this pad two years ago. The inventory team is confident in its emission factors. Check what the factors were multiplied by.",
+          ops: ["10:10   Production steady. No alarms."],
+          orders: [
+            "Two years before survey · expansion complete. Eleven pneumatic controllers added to four existing units.",
+          ],
+          leak: "Small connector leak repaired seven days before the survey.",
+          plume: ["Controller panel"],
+          call: "The panel was replaced during expansion.",
+          lesson:
+            "Count the hardware before changing the factor. Eleven additional controllers at 0.35 kg/h add about 34 t/year.",
+        },
+        {
+          title: "The Zero That Wasn’t",
+          sites: ["Tank Battery 5"],
+          budget: 10,
+          time: "15:40",
+          drone: true,
+          limit: 0.5,
+          reported: [0.07],
+          below: true,
+          inventory: [{ "tank1-hatch": 0.15, vru: 1.2, pneumatics: 0.7, "lact-0": 0.45 }],
+          truth: [
+            ["measurement", 5, 0, 0, ["survey"]],
+            ["vru", 4, -1.2, 0, ["trend", "orders"]],
+            ["pneumatics", 4, -0.6, 0, ["ops"], 0, true],
+            ["lact-0", 4, -0.4, 0, ["leak"], 0, true],
+          ],
+          email:
+            "A similar tank battery measured 6 kg/h last year. Should we use that as a proxy for this odd 0.07?",
+          ops: ["15:40   Controller activity unusually low · 0.10 kg/h estimated"],
+          trend: ["Vapour recovery online · %", (h) => 100],
+          orders: [
+            "Vapour recovery offline for 10% of the prior year. Estimated release during downtime 12 kg/h.",
+          ],
+          leak: "Survey day · aggregate fugitive rate 0.05 kg/h.",
+          plume: ["No resolved source"],
+          call: "The recovery unit ran the whole day.",
+          final: 1,
+          lesson:
+            "Record a non-detect below 0.5 kg/h. Reject the proxy and retain the annual inventory. An hour with recovery online says little about a full year of downtime.",
+        },
+        {
+          title: "Everybody Vented",
+          sites: ["Pad 21", "Tank Battery 8", "Compressor Station D"],
+          budget: 16,
+          time: "09:00–11:30",
+          air: -12,
+          reported: [9.6, 6.6, 17.8],
+          inventory: [
+            { separator: 1.1, pneumatics: 1.2, "tank1-hatch": 1.3 },
+            { "tank1-hatch": 1.3, vru: 1.6 },
+            { engine: 4.2, "packing-1": 3.2, blowdown: 1 },
+          ],
+          truth: [
+            ["separator", 3, 5.5, 4.8, ["trend", "ops", "weather"], 0],
+            ["tank1-hatch", 3, 4, 4.8, ["trend", "ops", "weather"], 1],
+            ["blowdown", 3, 8, 4.8, ["ops", "weather"], 2],
+          ],
+          states: { engine: "Stopped" },
+          email:
+            "All three sites read high on one freezing morning. Pad 21 and Battery 8 feed Station D. Look for a shared cause before changing three inventories.",
+          ops: [
+            "07:50   Station D unit 1 tripped · frozen instrument line",
+            "08:02   Station D blowdown stack +8 kg/h while tripped",
+            "09:00   Pad 21 separator relief to tanks and overloaded flare +5.5 kg/h",
+            "09:10   Battery 8 high backpressure · tank venting +4 kg/h",
+            "12:40   Unit 1 restarted. Upstream pressures normal.",
+          ],
+          trend: ["Upstream pressure · bar", (h) => (h >= 8 && h <= 12 ? 81 : 42)],
+          plume: ["Separator relief and flare", "Tank vents", "Blowdown stack"],
+          gas: "Gas composition stable across all three sites.",
+          leak: "Pad 21 · no new leak tags.",
+          call: "The two upstream sites share Station D’s discharge constraint.",
+          lesson:
+            "A single compressor trip explains the three releases. About 4.8 hours add 84 kg across the network. An annual correction would add 153 tonnes.",
+        },
+      ];
+      cases.forEach((c, i) => {
+        c.id = i + 1;
+        c.air ??= 14;
+        c.limit ??= c.drone ? 0.2 : 1;
+        c.unc = c.drone ? 0.2 : 0.3;
+        c.method = c.drone ? "Drone" : "Aircraft";
+        c.final ??= 0;
+        c.date = (c.air < 0 ? "12 Jan" : "18 May") + " 2026";
+        c.types = c.sites.map((s) =>
+          s.startsWith("Pad") ? "wellpad" : s.startsWith("Tank") ? "tankbattery" : "compressor",
+        );
+        c.truth.forEach((d) => (d[5] ??= 0));
+        c.base = c.inventory.map((o) => Object.values(o).reduce((a, b) => a + b, 0));
+        c.total = c.base.map((v, i) => v + c.truth.filter((d) => d[5] === i).reduce((a, d) => a + d[2], 0));
+      });
+      let S,
+        C,
+        state,
+        siteIndex,
+        player = read("name", ""),
+        teacher = read("teacher", false),
+        records = read("records", []),
+        tab = 0,
+        spot,
+        thermalUntil = 0,
+        hoverRing;
+      // Independent present-day field notes. Inventory groups are annual averages.
+      const fieldReadings = {
+        1: { flare: ["Pilot burning. No distinct gas plume at the tip."] },
+        2: { "tank3-hatch": ["Hatch seated. No resolved plume at the seal."] },
+        3: {
+          dehydrator: ["Persistent plume at the still vent.", 11],
+          blowdown: ["Stack idle. No resolved plume."],
+          engine: ["Hot engine surfaces. Slip cannot be inferred from this image."],
+        },
+        4: { pneumatics: ["Venting across the controller bank.", 5.25] },
+        5: { vru: ["Recovery running. No resolved bypass plume."] },
+        6: {
+          separator: ["Relief closed. No resolved plume."],
+          "tank1-hatch": ["No resolved plume at this hatch."],
+          blowdown: ["Stack idle after restart. No resolved plume."],
+        },
+      };
+      function stopScan() {
+        if (!thermalUntil) return;
+        thermalUntil = 0;
+        K.setThermal(false);
+        S.effects.forEach((p) => (p.mesh.visible = false));
+      }
+      function overview() {
+        stopScan();
+        S.target.set(0, 1.5, 0);
+        S.pitch = 0.53;
+        S.yaw = 0.35;
+        S.radius = 35;
+      }
+      const stars = (n) => "★".repeat(n) + "☆".repeat(3 - n),
+        rank = (s) => (s >= 85 ? 3 : s >= 65 ? 2 : s >= 40 ? 1 : 0),
+        docNames = {
+          survey: "Measurement report",
+          ops: "Operations log",
+          trend: "Process trend",
+          list: "Equipment inventory",
+          calc: "Inventory calculation",
+          gas: "Gas analysis",
+          leak: "Leak survey log",
+          orders: "Maintenance records",
+          weather: "Weather log",
+        };
+      function drawing(c) {
+        let type = c.types[0],
+          lines =
+            type === "wellpad"
+              ? "M50 94 83 27l28 67M68 60h30M28 94V54h26v40M16 18l110 16-1 8L16 26zM119 25l17 2q9 21-2 39l-13-5zM137 58v36M36 29l7 45M53 74a11 11 0 1 1-22 0 11 11 0 1 1 22 0M169 94V26h6v68M166 20h12l-6-13z"
+              : type === "tankbattery"
+                ? [12, 69, 126]
+                    .map(
+                      (x) =>
+                        "M" + x + " 94v-63q24-16 48 0v63m-48-60h48m0 35h-48m24 0v-36m-8 12h16m-16 7h16m-16 7h16",
+                    )
+                    .join(" ")
+                : "M15 94V49l56-21 55 21v45M9 46l62-24 61 24M26 94V55h41v39M27 62h39m-39 8h39m-39 8h39m-39 8h39M85 94V55h26v39M140 94V12h10v82m9 0V24h10v70M138 17h14m6 11h13";
+        return (
+          '<svg viewBox="0 0 200 110" class="sketch"><path d="M0 94h200M11 99h158 ' +
+          lines +
+          '" stroke="currentColor" fill="none" stroke-width="2"/></svg>'
+        );
+      }
+      function board() {
+        stopScan();
+        state = null;
+        dismiss();
+        S?.clear();
+        $("app").innerHTML =
+          header(
+            "Reconciliation Detective",
+            '<input id="name" placeholder="Player name" maxlength="36" value="' +
+              esc(player) +
+              '" onchange="player=this.value;save(\'name\',player)"><label class="row"><input type="checkbox" ' +
+              (teacher ? "checked" : "") +
+              " onchange=\"teacher=this.checked;save('teacher',teacher);board()\">Instructor</label>" +
+              (teacher ? btn("Export class", "exportClass()") : "") +
+              '<a class="btn" href="../index.html">' +
+              back +
+              " All games</a>",
+          ) +
+          '<main class="shell stack"><div class="eyebrow">Level 5 reconciliation</div><h1>Case board</h1><p>Investigate the difference between the flyover and the inventory. Earn a star to open the next file.</p><div class="folders">' +
+          cases
+            .map((c, i) => {
+              let scores = records.filter((r) => r.player === (player || "Guest")),
+                open = teacher || !i || scores.some((r) => r.id === i && (r.best ?? r.score) >= 40),
+                best = Math.max(0, ...scores.filter((r) => r.id === c.id).map((r) => r.best ?? r.score));
+              return `<button class="folder" ${open ? "" : "disabled"} onclick="brief(${i})"><div class="between full"><span class="eyebrow">File 0${i + 1}</span><span class="stars">${open ? stars(rank(best)) : svg("M6 10h12v11H6zM8 10V7a4 4 0 1 1 8 0v3")}</span></div>${drawing(c)}<h3>${c.title}</h3><div class="between full"><small>${c.sites.length > 1 ? "Three sites" : c.sites[0]} · ${i < 2 ? "Easy" : i < 4 ? "Medium" : "Hard"}</small><span class="tag">${c.budget} h</span></div></button>`;
+            })
+            .join("") +
+          "</div></main>";
+        $("name").onchange = (e) => {
+          player = e.target.value;
+          save("name", player);
+          board();
+        };
+      }
+      function exportClass() {
+        csv("class-results", [
+          ["Player", "Case", "Score", "Hours", "Attributions"],
+          ...records.map((r) => [r.player, cases[r.id - 1].title, r.score, r.hours, JSON.stringify(r.rows)]),
+        ]);
+      }
+      function rates(c) {
+        return (
+          "<table><tr><th>Site</th><th>Reported</th><th>Inventory</th><th>Gap · kg/h</th></tr>" +
+          c.sites
+            .map(
+              (s, i) =>
+                "<tr><td>" +
+                s +
+                "</td><td><b>" +
+                (c.below ? "&lt;" + c.limit + " (ND)" : c.reported[i] + " ±" + c.unc * 100 + "%") +
+                "</b></td><td>" +
+                fmt(c.base[i]) +
+                "</td><td>" +
+                (c.below ? "Unquantified" : fmt(c.reported[i] - c.base[i])) +
+                "</td></tr>",
+            )
+            .join("") +
+          "</table>"
+        );
+      }
+      function brief(i) {
+        C = cases[i];
+        modal(
+          `<div class="between"><span class="eyebrow">Case 0${C.id} · ${C.budget} consultant hours</span>${btn(closeIcon, "dismiss()", "icon plain")}</div><h2>${C.title}</h2><div class="inset stack"><b>From the environmental lead</b><p>${C.email}</p><b>Explain the gap and tell us what to change.</b></div><div>${C.method} · ${C.date} · ${C.time} · ${C.air} °C<br>Detection limit ${C.limit} kg/h</div>${rates(C)}${btn("Open investigation " + arrow, "begin()", "primary bigbtn")}`,
+          640,
+        );
+      }
+      function begin() {
+        dismiss();
+        state = { hours: 0, docs: {}, facts: [], pins: [], rows: [], final: -1, selectedDoc: "", reveal: false };
+        tab = 0;
+        siteIndex = 0;
+        loadSite();
+        desk();
+      }
+      function loadSite() {
+        stopScan();
+        state.last = undefined;
+        let type = C.types[siteIndex];
+        S.load(type, { air: C.air, controllers: C.controllers, label: C.sites[siteIndex] });
+        S.target.set(0, 1.5, 0);
+        S.yaw = 0.35;
+        S.pitch = 0.53;
+        S.radius = 35;
+        let ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.59, 0.048, 8, 36),
+          new THREE.MeshBasicMaterial({ color: 0xff782f, depthTest: false, transparent: true }),
+        );
+        S.scene.add(ring);
+        ring.visible = false;
+        hoverRing = ring;
+        S.hover = (c) => {
+          if (!$("over")) return;
+          ring.visible = !!c;
+          if (c) {
+            ring.position.copy(c.anchor);
+            ring.quaternion.copy(S.camera.quaternion);
+          }
+          $("over").textContent = c ? c.label : "Drag to orbit · Scroll to zoom";
+          S.el.style.cursor = c ? "pointer" : "grab";
+        };
+        S.click = (c) => {
+          if (c && !state.reveal) {
+            spot = c.id;
+            tool("inspect");
+          }
+        };
+        spot = S.site.components[0].id;
+        for (const c of S.site.components)
+          if (c.id.startsWith("engine")) c.label = c.label.replace("lean-burn ", "");
+        if (state.reveal) {
+          Object.entries(C.states || {}).forEach(([id, s]) => S.site.setState(id, s));
+          for (let [id, , delta, , , ,] of C.truth.filter((d) => d[5] === siteIndex && d[2] > 0))
+            S.add(
+              S.site.get(
+                id === "engine" ? "engine-exhaust" : id === "tank1-hatch" && C.id === 6 ? "tank1-vent" : id,
+              ),
+              "methane",
+              { color: 0xff692b, size: 0.65 + 0.28 * Math.sqrt(delta) },
+            );
+        }
+      }
+      function switchSite(i) {
+        siteIndex = i;
+        loadSite();
+        desk();
+      }
+      function view() {
+        return (
+          '<div class="wrap">' +
+          C.sites.map((s, i) => btn(s, "switchSite(" + i + ")", i === siteIndex ? "selected" : "")).join("") +
+          btn("Reset view", "overview()", "mini plain") +
+          '</div><div class="view grow"><div id="stage"></div><div id="over" class="tag">Drag to orbit · Scroll to zoom</div><div class="tag time">' +
+          (state.reveal ? "Survey · " + C.time : "Present day") +
+          "</div></div>"
+        );
+      }
+      function desk() {
+        let r = state;
+        if (tab !== 0) stopScan();
+        const railScroll = document.querySelector("aside.scroll")?.scrollTop || 0;
+        $("app").innerHTML =
+          header(
+            C.title,
+            btn(back + " Cases", "leave()", "plain") +
+              (teacher && !r.reveal ? btn("Reveal", "reveal(true)") : "") +
+              '<span class="tag ' +
+              (r.hours > C.budget ? "bad" : "") +
+              '">' +
+              r.hours +
+              " / " +
+              C.budget +
+              " h</span>",
+          ) +
+          (r.reveal
+            ? results()
+            : `<main class="work stack"><div class="between"><div class="tabs">${["Site & tools", "Case file", "Evidence (" + r.pins.length + ")", "Attribution"].map((s, i) => btn(s, "tab=" + i + ";desk()", tab === i ? "chosen" : "")).join("")}</div><small>${C.method} · ${C.time} · ${C.sites[siteIndex]} &nbsp; <b>${C.base[siteIndex].toFixed(1)} → ${C.below ? "&lt;" + C.limit + " (ND)" : C.reported[siteIndex]} kg/h</b></small></div>
+ ${
+   tab === 0
+     ? `<div class="scenegrid grow"><section class="stack">${view()}</section><aside class="card stack scroll"><div class="eyebrow">Field tools</div><h3>Inspect equipment</h3><p>Click a fitting in the scene or select it here.</p><select aria-label="Equipment" onchange="spot=this.value;state.last=undefined;centerSpot();desk()">${opts(
+         S.site.components.map((c) => [c.id, c.label]),
+         spot,
+       )}</select>
+ ${btn("Inspect · 0.25 h", "tool('inspect')") + btn("Quick OGI · 0.5 h", "tool('ogi')") + btn("Measure source · 1.5 h", "tool('meter')") + btn("Call operator · 0.5 h", "tool('call')", "plain")}<hr>${r.last !== undefined ? factView(r.last) : "<small>Pin useful observations to support your findings. Each field action uses consultant time.</small>"}</aside></div>`
+     : tab === 1
+       ? files()
+       : tab === 2
+         ? boardPins()
+         : worksheet()
+ }</main>`);
+        if ($("stage")) {
+          S.mount();
+          S.resize();
+          if (document.querySelector("aside.scroll"))
+            document.querySelector("aside.scroll").scrollTop = railScroll;
+        }
+      }
+      function leave() {
+        if (state.reveal) return board();
+        modal(
+          "<h2>Leave this case?</h2><p>Unsubmitted work will be lost.</p>" +
+            btn("Keep investigating", "dismiss()") +
+            btn("Return to board", "board()", "primary"),
+        );
+      }
+      function centerSpot() {
+        stopScan();
+        if (hoverRing) hoverRing.visible = false;
+        S.target.copy(S.site.get(spot).anchor);
+        S.radius = spot === "pneumatics" ? 4 : 7;
+        S.yaw = spot === "pneumatics" ? 0 : 0.35;
+        S.pitch = spot === "pneumatics" ? 0.08 : 0.34;
+      }
+      function fact(id, text, site = siteIndex) {
+        const index = state.facts.findIndex((f) => f.id === id && f.text === text && f.site === site);
+        if (index !== -1) return index;
+        state.facts.push({ id, text, site });
+        return state.facts.length - 1;
+      }
+      function pin(n) {
+        if (!state.pins.includes(n)) {
+          state.pins.push(n);
+          tone();
+          desk();
+        }
+      }
+      function factView(n) {
+        let f = state.facts[n],
+          p = state.pins.includes(n);
+        return (
+          '<button class="fact ' +
+          (p ? "saved" : "") +
+          '" onclick="pin(' +
+          n +
+          ')"><span>' +
+          esc(f.text) +
+          "</span><b>" +
+          (p ? "✓ Pinned" : "+ Pin") +
+          "</b></button>"
+        );
+      }
+      function tool(k) {
+        let c = S.site.get(spot),
+          id = c.id,
+          inv = C.inventory[siteIndex][id],
+          [note, reading] = fieldReadings[C.id]?.[id] || [];
+        stopScan();
+        if (k === "meter" && reading === undefined)
+          return toast("No isolated measurement available here. No hours charged.");
+        state.hours += { inspect: 0.25, ogi: 0.5, meter: 1.5, call: 0.5 }[k];
+        let text;
+        if (k === "call") text = "Operator · unverified — " + C.call;
+        else {
+          centerSpot();
+          text = C.sites[siteIndex] + " · " + c.label + " — ";
+          if (k === "inspect")
+            text +=
+              c.state +
+              " · " +
+              id.toUpperCase() +
+              " · " +
+              (inv !== undefined ? "In inventory group" : "No individual entry in inventory") +
+              (id === "engine" ? " · Nameplate LB-480 lean-burn" : "");
+          if (k === "meter")
+            text += (id === "pneumatics" ? "Bank total · " : "") + fmt(reading) + " kg/h ±20% now";
+          if (k === "ogi") {
+            text +=
+              "Quick OGI today · " +
+              (note || "No distinct plume resolved here. This does not rule out emissions.");
+            thermalUntil = performance.now() + 5500;
+            K.setThermal(true);
+            S.effects.forEach((p) => (p.mesh.visible = false));
+            if (reading) {
+              let p = S.effects.find((p) => p.scan === id);
+              if (!p) {
+                p = S.add(c, "methane", { size: id === "pneumatics" ? 0.65 : 1.14 });
+                p.scan = id;
+              }
+              p.mesh.visible = true;
+            }
+          }
+        }
+        state.last = fact(k + ":" + id, text);
+        desk();
+        document.querySelector("aside .fact")?.scrollIntoView({ block: "nearest" });
+      }
+      function documentRows(id) {
+        let a = [];
+        if (id === "survey")
+          a = [
+            C.method + " · " + C.date + " · " + C.time + " · westerly wind 3 m/s",
+            ...C.sites.map(
+              (s, i) =>
+                s +
+                " · " +
+                (C.below
+                  ? "Raw signal " + C.reported[i] + " kg/h · below limit"
+                  : C.reported[i] + " kg/h ±" + C.unc * 100 + "%") +
+                " · " +
+                C.plume[i],
+            ),
+            "Method note · Detection limit " + C.limit + " kg/h. Values below this threshold are not quantified.",
+          ];
+        else if (id === "calc" || id === "list") {
+          if (id === "list")
+            a.push(
+              "Register updated " + (C.controllers ? "three years before survey" : "at start of reporting year"),
+            );
+          C.inventory.forEach((o, i) =>
+            Object.entries(o).forEach(([k, v]) => {
+              let desc =
+                k === "flare"
+                  ? "14.5 × (1 − 98%) ≈ "
+                  : k === "engine" && v === 3.5
+                    ? "Rich-burn 3.5 × 1 unit = "
+                    : C.controllers && k === "pneumatics"
+                      ? "0.35 × 4 controllers = "
+                      : k === "vru" && v === 1.2
+                        ? "12 × 10% = "
+                        : v + " × 1 source group = ";
+              a.push(
+                C.sites[i] +
+                  " · " +
+                  labels[k] +
+                  " · " +
+                  (id === "list"
+                    ? C.controllers && k === "pneumatics"
+                      ? "4 controllers"
+                      : "1 group"
+                    : desc + v + " kg/h · " + fmt(v * 8760) + " kg/year"),
+              );
+            }),
+          );
+          if (id === "calc" && C.inventory[0].engine === 3.5)
+            a.push("Reference · LB-480 lean-burn slip factor 5.5 kg/h per engine");
+        } else if (id === "weather" || id === "trend")
+          a = Array.from(
+            { length: 24 },
+            (_, h) =>
+              ("0" + h).slice(-2) +
+              ":00 · " +
+              (id === "trend"
+                ? C.trend[0] + " · " + C.trend[1](h) + (C.sites.length > 1 ? " · Pad 21 and Battery 8" : "")
+                : C.air + " °C · W 3 m/s"),
+          );
+        else a = [].concat(C[id]);
+        return a;
+      }
+      function requestDoc(id) {
+        if (!state.docs[id]) {
+          state.hours++;
+          state.docs[id] = documentRows(id).map((t) => fact(id, t, -1));
+          tone(520);
+        }
+        state.selectedDoc = id;
+        desk();
+        scrollTo(0, 0);
+      }
+      function chartTrend() {
+        const h = C.time.slice(0, 5).split(":").map(Number),
+          sample = h[0] + h[1] / 60,
+          values = state.docs.trend.map((_, i) => C.trend[1](i)),
+          peak = Math.max(...values),
+          min = Math.min(...values);
+        return `<div class="between"><b>${C.trend[0]}</b><small>Range ${min} – ${peak} · Survey ${C.time}</small></div>
+        <div class="row trend" style="position:relative;background:repeating-linear-gradient(0deg,#d8e2df 0 1px,transparent 1px 33px)">
+        ${state.docs.trend.map((n, i) => `<button title="${state.facts[n].text}" aria-label="${state.facts[n].text}" style="height:${Math.max(6, (100 * values[i]) / peak)}%;${state.pins.includes(n) ? "background:#1e1e1e" : ""}" onclick="pin(${n})"></button>`).join("")}
+        <i style="position:absolute;inset:0 auto 0 ${(100 * (sample + 0.5)) / 24}%;border-left:2px dashed #f78036;pointer-events:none"></i>
+        </div><div class="between small">${[0, 4, 8, 12, 16, 20, 23].map((h) => "<span>" + String(h).padStart(2, "0") + ":00</span>").join("")}</div>`;
+      }
+      function plumeImage() {
+        return (
+          '<small>Survey footprint · schematic plan · wind from west → east · select to pin</small><div class="wrap">' +
+          C.plume
+            .map((label, i) => {
+              const type = C.types[i],
+                battery = type === "tankbattery",
+                pad = type === "wellpad";
+              const tanks = battery ? [-9, -4.5, 0, 4.5, 9] : [-10, -6.6];
+              const points = {
+                flare: [-13, -3],
+                separator: [0.67, -6],
+                "tank1-hatch": [-9, -3],
+                "tank3-hatch": [0, -3],
+                dehydrator: [0.15, 6],
+                engine: [-6, -2],
+                blowdown: [9, 4],
+                pneumatics: [10, -8],
+              };
+              const clouds = C.truth
+                .filter((d) => d[5] === i && d[2] > 0)
+                .map(([id, , rate]) => {
+                  const [x, z] = points[id] || [0, 0];
+                  return `<g transform="translate(${100 + x * 5} ${61 + z * 4}) scale(${0.7 + Math.sqrt(rate) * 0.12})"><path d="M0 0Q24 -13 35 -10T63 -3Q53 13 35 9T0 0" fill="#f477275c"/><ellipse cx="16" rx="18" ry="5" fill="#ed741a99"/><circle r="3" fill="#9e330e"/></g>`;
+                })
+                .join("");
+              return `<button class="plan" onclick="pin(${state.docs.survey[i + 1]})"><svg viewBox="0 0 226 118" width="224"><rect width="226" height="118" fill="#dce4df"/><rect x="19" y="9" width="164" height="100" fill="none" stroke="#76918b" stroke-dasharray="3"/>
+          <g fill="#f4f7ed" stroke="#56746f">${tanks.map((x) => `<circle cx="${100 + x * 5}" cy="${battery ? 45 : 25}" r="${battery ? 10 : 7}"/>`).join("")}
+          ${battery ? '<path d="M35 45H164M52 78H138V95H52Z"/><circle cx="75" cy="93" r="7"/>' : pad ? '<path d="M32 48H116V32H93V42H116M142 25H158V33H142ZM62 62H89V80H62ZM123 66H152V84H123Z"/><circle cx="35" cy="49" r="4"/>' : '<path d="M51 44H89V60H51ZM98 44H137V60H98ZM70 60V83H146"/><circle cx="101" cy="85" r="5"/><circle cx="145" cy="77" r="4"/>'}
+          </g>${clouds}</svg>${label}</button>`;
+            })
+            .join("") +
+          "</div>"
+        );
+      }
+      function files() {
+        let id = state.selectedDoc;
+        return (
+          '<section class="filegrid"><aside class="card stack"><h3>Request records</h3><small>1 hour per new record. Reopen for free.</small>' +
+          Object.keys(docNames)
+            .filter((k) => C[k] || ["survey", "list", "calc", "weather"].includes(k))
+            .map((k) =>
+              btn(
+                docNames[k] + (state.docs[k] ? " ✓" : ""),
+                "requestDoc('" + k + "')",
+                id === k ? "selected" : "",
+              ),
+            )
+            .join("") +
+          '</aside><div class="card stack">' +
+          (id
+            ? '<div class="eyebrow">Case file · ' +
+              C.date +
+              "</div><h2>" +
+              docNames[id] +
+              "</h2>" +
+              (id === "trend" ? chartTrend() : id === "survey" ? plumeImage() : "") +
+              state.docs[id].map(factView).join("")
+            : "<h2>Investigation brief</h2><p>" +
+              C.email +
+              "</p>" +
+              rates(C) +
+              "<p>Open a record, then pin any line to use it in your worksheet.</p>") +
+          "</div></section>"
+        );
+      }
+      function boardPins() {
+        return (
+          '<div class="card stack"><h2>Pinned evidence</h2>' +
+          (state.pins.length
+            ? state.pins.map(factView).join("")
+            : "<p>Pin a field observation or a line from the case file first.</p>") +
+          "<hr><h3>Observation history</h3>" +
+          state.facts.map((a, i) => (a.site >= 0 ? factView(i) : "")).join("") +
+          "</div>"
+        );
+      }
+
+      function bridge(rows, i, truth = false) {
+        let v = C.base[i],
+          m = C.reported[i],
+          lo = C.below ? 0 : m * (1 - C.unc),
+          hi = C.below ? C.limit : m * (1 + C.unc),
+          bars = [["Inventory", 0, v, "#506a7d"]];
+        rows
+          .filter((r) => r.site === i)
+          .forEach((r) => {
+            bars.push([labels[r.id] || r.id, v, v + r.delta, r.delta < 0 ? "#ce591b" : "#158478"]);
+            v += r.delta;
+          });
+        if (C.below) bars.push(["Limit", 0, C.limit, "#a6b0b8"]);
+        else bars.push(["Residual", v, m, "#eab573"], ["Reported", 0, m, "#21394b"]);
+        let min = Math.min(0, ...bars.flatMap((b) => b.slice(1, 3))),
+          max = Math.max(hi, ...bars.flatMap((b) => b.slice(1, 3))),
+          x = (n) => (100 * (n - min)) / (max - min),
+          inside = inBand(C, rows, i);
+        return `<div class="stack"><div class="between"><b>${C.sites[i]}</b><small class="${inside ? "good" : ""}">${fmt(v)} kg/h · ${inside ? "Within band" : v < 0 ? "Negative total" : C.below ? "At or above limit" : fmt(m - v) + " left"}</small></div><div class="bridge">${bars.map(([k, a, b, c]) => `<div class="bar"><small>${k}</small><div style="background:linear-gradient(to right,transparent ${x(lo)}%,#dae9df ${x(lo)}% ${x(hi)}%,transparent ${x(hi)}%)"><i style="background:${c};left:${x(Math.min(a, b))}%;width:${x(Math.max(a, b)) - x(Math.min(a, b))}%"></i></div><b>${fmt(b - a)}</b></div>`).join("")}</div></div>`;
+      }
+      function addRow() {
+        state.rows.push({
+          site: siteIndex,
+          id: Object.keys(C.inventory[siteIndex])[0],
+          cat: 0,
+          action: -1,
+          delta: 0,
+          hours: 0,
+          pin: -1,
+          link: false,
+        });
+        desk();
+        document.querySelectorAll(".work .card")[state.rows.length]?.scrollIntoView({ block: "nearest" });
+      }
+      function edit(i, k, v) {
+        let row = state.rows[i];
+        row[k] = v;
+        if (k === "delta" || k === "hours") {
+          $("bridgePreview").innerHTML = C.sites.map((s, i) => bridge(state.rows, i)).join("");
+          $("annual" + i).textContent = fmt(annual(row));
+          return;
+        }
+        if (k === "pin") return;
+        if (k === "site") row.id = Object.keys(C.inventory[v])[0];
+        if (k === "cat") row.action = -1;
+        desk();
+      }
+      function annual(r) {
+        return r.delta * (r.cat === 3 ? r.hours : r.cat < 3 ? 8760 : 0);
+      }
+      function worksheet() {
+        return `<section class="card stack"><div class="between"><h3>Attribution bridge</h3><small>Green band · ${C.below ? "Below the reporting limit" : "Measurement uncertainty"}</small></div><div id="bridgePreview" class="grid">${C.sites.map((s, i) => bridge(state.rows, i)).join("")}</div></section>
+ ${C.below ? '<div class="banner">A non-detect is an interval. Reconstruct activity from recovery, controller and fugitive records to bring the total below the limit.</div>' : C.id === 3 ? '<div class="banner">A model correction needs a pinned nameplate and calculation line. Attach either one to the row.</div>' : ""}
+ ${state.rows
+   .map((r, i) => {
+     let field = (label, key, html) =>
+       "<label>" +
+       label +
+       '<select class="full" onchange="edit(' +
+       i +
+       ",'" +
+       key +
+       "'," +
+       (key === "id" ? "" : "+") +
+       'this.value)">' +
+       opts(html, r[key]) +
+       "</select></label>";
+     return `<div class="card stack"><div class="between"><b>Adjustment ${i + 1} · ${actions[r.action] || "Choose an action"}</b>${btn(closeIcon, "state.rows.splice(" + i + ",1);desk()", "mini")}</div>
+ <div class="grid">${
+   C.sites.length > 1
+     ? field(
+         "Site",
+         "site",
+         C.sites.map((s, i) => [i, s]),
+       )
+     : ""
+ }${field(
+   "Category",
+   "cat",
+   categories.map((a, i) => [i, a]),
+ )}${field(
+   "Source",
+   "id",
+   Object.entries(labels).filter(
+     ([id]) =>
+       Object.hasOwn(C.inventory[r.site], id) ||
+       ["dehydrator", "measurement", "neighbour", "flare", "separator"].includes(id),
+   ),
+ )}
+ <label>Change · kg/h<input class="full" type="number" step=".01" value="${r.delta}" oninput="edit(${i},'delta',+this.value)"></label>${r.cat === 3 ? '<label>Duration · h<input type="number" class="full" min="0" step=".1" value="' + r.hours + '" onchange="edit(' + i + ",'hours',+this.value)\"></label>" : ""}</div>
+ ${field("Recommended action", "action", [
+   [-1, "Select a recommendation"],
+   ...actions.map((s, j) => [j, s]),
+ ])}${field("Supporting evidence", "pin", [[-1, "Pick a pinned fact"], ...state.pins.map((n) => [n, state.facts[n].text])])}<div class="between"><small>Annual change · <span id="annual${i}">${fmt(annual(r))}</span> kg CH₄</small>${C.sites.length > 1 ? `<label><input type="checkbox" ${r.link ? "checked" : ""} onchange="state.rows[${i}].link=this.checked"> Link to shared trip</label>` : ""}</div></div>`;
+   })
+   .join("")}
+ <div class="wrap">${btn("+ Add adjustment", "addRow()")}<div class="grow"></div><select aria-label="Final call" onchange="state.final=+this.value">${opts(
+   [[-1, "Choose a final call"], ...calls.map((c, i) => [i, c])],
+   state.final,
+ )}</select>${btn("Submit findings " + arrow, "reveal(false)", "primary")}</div><p>Use signed differences and cite a specific line for each source. Decision credit requires every bridge inside its band. A non-detect can be recorded as a zero adjustment on the survey reading. Intermittent conditions alone do not change the annual estimate.</p>`;
+      }
+      function supports(c, r, d, f) {
+        if (!f || !d[4].includes(f.id) || (f.site >= 0 && f.site !== d[5])) return false;
+        const [id] = d,
+          t = f.text,
+          hour = Number(t.slice(0, 2));
+        if (f.id === "survey") return c.below ? t.includes("Detection limit") : t.startsWith(c.sites[d[5]] + " ·");
+        if (f.id === "trend")
+          return c.id === 1 ? hour >= 7 && hour <= 15 : c.id === 6 ? hour >= 8 && hour <= 12 : true;
+        if (f.id === "weather") return hour >= 8 && hour <= 12;
+        if (id === "engine") {
+          const relevant = (p) => p?.id === "calc" && /Rich-burn|LB-480/.test(p.text);
+          return (
+            (relevant(f) || f.id === "inspect:engine") &&
+            r.pins.some((n) => relevant(r.facts[n])) &&
+            r.pins.some((n) => r.facts[n].id === "inspect:engine")
+          );
+        }
+        if (f.id === "list") return /4 controllers|Register updated/.test(t);
+        if (f.id === "ops") {
+          if (c.id === 2) return /tank 3/i.test(t);
+          if (c.id === 3) return t.includes("No blowdowns");
+          if (c.id === 6)
+            return /tripped ·|restarted/.test(t) || t.includes(["Pad 21", "Battery 8", "blowdown stack"][d[5]]);
+        }
+        return true;
+      }
+      function inBand(c, rows, i) {
+        const v = c.base[i] + rows.filter((a) => a.site === i).reduce((n, a) => n + a.delta, 0);
+        return c.below
+          ? v >= -1e-7 && v < c.limit - 1e-7
+          : Math.abs(v - c.reported[i]) <= c.reported[i] * c.unc + 1e-7;
+      }
+      function score(c, r) {
+        let used = new Set(),
+          required = c.truth.filter((d) => !d[6]),
+          temp = required.filter((d) => d[1] === 3),
+          parts = {
+            Attribution: 0,
+            Evidence: 0,
+            Decision: r.final === c.final && c.sites.every((_, i) => inBand(c, r.rows, i)) ? 15 : 0,
+            Duration: temp.length ? 0 : 10,
+            Efficiency: 15 * Math.max(0, Math.min(1, 2 - r.hours / c.budget)),
+            Penalty: 0,
+          },
+          linked = 0;
+        for (let [id, k, v, h, keys, site, optional] of c.truth) {
+          let candidates = r.rows.filter((a) => !used.has(a) && a.cat === k && a.site === site),
+            row = candidates.find((a) => a.id === id);
+          if (!row && !optional)
+            row = candidates.find((a) => !c.truth.some((d) => d[0] === a.id && d[5] === a.site && d[1] === k));
+          if (!row) continue;
+          let ok = row.id === id && Math.abs(row.delta - v) <= Math.abs(v) * 0.3 + 0.00001;
+          if (!optional || ok) used.add(row);
+          if (optional) continue;
+          parts.Attribution += (ok ? 40 : 20) / required.length;
+          if (ok && supports(c, r, [id, k, v, h, keys, site], r.facts[row.pin]))
+            parts.Evidence += 20 / required.length;
+          if (ok && h && Math.abs(h - row.hours) <= h * 0.25) parts.Duration += 10 / temp.length;
+          if (ok && row.link) linked++;
+        }
+        parts.Penalty = -5 * (r.rows.length - used.size);
+        if (c.sites.length > 1) {
+          parts.Decision = Math.min(parts.Decision, 10);
+          parts.Link = linked === required.length ? 5 : 0;
+        }
+        return {
+          parts,
+          score: Math.max(0, Math.min(100, Math.round(Object.values(parts).reduce((a, b) => a + b, 0)))),
+        };
+      }
+      function reveal(instructor) {
+        if (!instructor && state.rows.some((r) => Math.abs(r.delta) > 100000))
+          return toast("Check the units. Enter changes in kg/h.");
+        if (!instructor && state.final < 0) return toast("Choose a final call before submitting.");
+        if (
+          !instructor &&
+          state.rows.some((r) => r.cat === 5 && r.id === "measurement" && C.below && r.delta !== 0)
+        )
+          return toast("Record the non-detect with zero change. Use separate rows for source activity.");
+        if (!instructor && state.rows.some((r) => r.action !== undefined && r.action !== r.cat))
+          return toast("Review the recommended action. It should address the selected cause.");
+        if (
+          !instructor &&
+          (!state.rows.length ||
+            state.rows.some(
+              (r) => !state.pins.includes(r.pin) || (r.cat === 3 && (r.hours <= 0 || r.hours > 8760)),
+            ))
+        )
+          return toast("Add an adjustment, pin evidence for every row and enter an event duration up to 8,760 h.");
+        state.result = score(C, state);
+        state.reveal = true;
+        state.teacher = instructor;
+        if (!instructor) {
+          let name = player || "Guest";
+          const best = Math.max(
+            state.result.score,
+            ...records.filter((r) => r.id === C.id && r.player === name).map((r) => r.best ?? r.score),
+          );
+          records = records.filter((r) => r.id !== C.id || r.player !== name);
+          records.push({
+            id: C.id,
+            player: name,
+            best,
+            score: state.result.score,
+            hours: state.hours,
+            rows: state.rows.map((r) => ({ ...r, evidence: state.facts[r.pin].text })),
+          });
+          save("records", records);
+          tone(840, 0.3);
+        }
+        loadSite();
+        desk();
+        scrollTo(0, 0);
+      }
+      function feedback(a) {
+        const row = state.rows.find((r) => r.site === a.site && r.id === a.id && r.cat === a.cat);
+        const d = C.truth.find((d) => d[0] === a.id && d[5] === a.site);
+        const decisive = a.e
+          .map((e) => docNames[e] || e.replace(":", " · "))
+          .join(a.id === "engine" ? " + " : " or ");
+        const reason = !row
+          ? d[6]
+            ? "Additional driver"
+            : "Cause missing or misclassified"
+          : Math.abs(row.delta - a.delta) > Math.abs(a.delta) * 0.3 + 0.00001
+            ? "Review the signed difference"
+            : !supports(C, state, d, state.facts[row.pin])
+              ? "Pin more specific evidence"
+              : a.hours && Math.abs(a.hours - row.hours) > a.hours * 0.25
+                ? "Check event duration"
+                : "Supported";
+        return (state.teacher ? "" : reason + " · ") + decisive;
+      }
+      function results() {
+        let trueRows = C.truth.map(([id, cat, delta, hours, e, site]) => ({ id, cat, delta, hours, site, e })),
+          res = state.result;
+        return `<main class="shell stack"><div class="between"><div><div class="eyebrow">Survey replay · ${calls[C.final]}</div><h2>${C.title}</h2></div><h2>${state.teacher ? "Instructor key" : res.score + ' / 100 <span class="stars">' + stars(rank(res.score)) + "</span>"}</h2></div><div class="two"><div class="stack">${view()}</div><div class="card stack"><div class="two"><div><h3>Your bridge</h3>${bridge(state.rows, siteIndex)}</div><div><h3>True bridge</h3>${bridge(trueRows, siteIndex)}</div></div><hr>
+ ${trueRows
+   .filter((a) => a.site === siteIndex)
+   .map(
+     (a) =>
+       `<div><b>${labels[a.id]} · ${categories[a.cat]}</b><p>${fmt(a.delta)} kg/h ${a.hours ? "× " + a.hours + " h" : ""} · ${fmt(annual(a))} kg/year</p><small>${feedback(a)}</small></div>`,
+   )
+   .join("")}</div></div>
+ ${!state.teacher && !res.parts.Decision ? "<p>Decision credit requires the correct call and a bridge inside the measurement band at each site.</p>" : ""}<div class="banner"><b>What a senior consultant checks first</b><br>${C.lesson}</div><div class="wrap">${Object.entries(
+   res.parts,
+ )
+   .map(([k, v]) => '<span class="tag">' + k + " " + fmt(v) + "</span>")
+   .join("")}<div class="grow"></div>${btn("Case board " + arrow, "board()", "primary")}</div></main>`;
+      }
+      Promise.resolve().then(() => {
+        S = createStage();
+        board();
+        function draw(t) {
+          requestAnimationFrame(draw);
+          if (!$("stage")) return;
+          if (thermalUntil && t > thermalUntil) {
+            stopScan();
+          }
+          S.draw(t * 0.001, thermalUntil ? { strength: () => 1.55, hs: true } : null);
+        }
+        requestAnimationFrame(draw);
+      });
+    </script>
+  </body>
+</html>

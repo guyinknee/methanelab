@@ -1,0 +1,10 @@
+*.otf
+*.ttf
+*.mp4
+*.zip
+*.srt
+.env*
+node_modules/
+.DS_Store
+Thumbs.db
+manager-demo.html

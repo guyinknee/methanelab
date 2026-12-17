@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Methane Field Lab · Highwood</title>
+  <link rel="icon" href="assets/Highwood_Symbol_Dark.png" />
+  <link rel="stylesheet" href="assets/ui.css" />
+  <style>
+    body {
+      width: min(90%, 1660px);
+      min-height: 100svh;
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 0;
+      height: clamp(80px, 11vh, 112px);
+      border-color: var(--line);
+    }
+    header .brand img { width: clamp(210px, 16vw, 264px); }
+    .icon { border-color: var(--line); background: transparent; }
+    main {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      justify-content: center;
+      padding: clamp(22px, 3.7vh, 68px) 0;
+    }
+    .intro {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: clamp(24px, 4.2vh, 68px);
+    }
+    h1 { font-size: clamp(54px, 6.1vw, 110px); line-height: 1; }
+    h1::after {
+      content: "";
+      display: inline-block;
+      height: .132em;
+      width: .132em;
+      background: var(--green);
+      border-radius: 50%;
+      margin-left: .055em;
+    }
+    .intro p {
+      font-size: clamp(17px, 1.45vw, 27px);
+      line-height: 1.4;
+      max-width: 31ch;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(22px, 2.2vw, 42px);
+    }
+    nav a {
+      display: flex;
+      flex-direction: column;
+      align-items: start;
+      border-radius: 10px;
+      outline-offset: 6px;
+    }
+    .photo {
+      position: relative;
+      width: 100%;
+      height: clamp(180px, min(18vw, 27vh), 320px);
+      overflow: hidden;
+      border-radius: 11px;
+      background: #e5e5e5;
+    }
+    .photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform .5s ease;
+    }
+    nav a:nth-child(2) img { object-position: 64% 38%; }
+    nav a:nth-child(3) img { object-position: 65% 74%; }
+    nav a:is(:hover,:focus-visible) .primary {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--ink);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      nav a:is(:hover,:focus-visible) img { transform: scale(1.045); }
+    }
+    .info {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: clamp(16px, 2.6vh, 32px) 0 10px;
+      font-size: clamp(13px, .95vw, 16px);
+      color: var(--muted);
+    }
+    .eyebrow { font-size: clamp(11px, .82vw, 14px); }
+    nav h2 { font-size: clamp(21px, 2.09vw, 38px); }
+    nav p {
+      font-size: clamp(15px, 1.16vw, 19px);
+      line-height: 1.45;
+      max-width: 45ch;
+      margin: 10px 0 clamp(18px, 2.8vh, 36px);
+    }
+    nav .btn {
+      margin-top: auto;
+      padding: .87em 1.3em;
+      font-size: clamp(14px, 1.06vw, 18px);
+    }
+    nav .btn svg { margin-left: 6px; }
+    footer {
+      padding: clamp(18px, 2.7vh, 30px) 0;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: clamp(13px, 1vw, 16px);
+    }
+    footer a { color: var(--ink); white-space: nowrap; }
+    footer a:hover { text-decoration: underline; }
+    @media (max-height: 740px) and (min-width: 901px) {
+      main { padding: 23px 0; }
+      .intro { margin-bottom: 23px; }
+      .photo { height: 25vh; }
+      h1 { font-size: min(6vw, 10vh); }
+    }
+    @media (max-width: 900px) {
+      header .brand img { content: normal; width: clamp(128px, 38vw, 212px); }
+      header .brand { padding: 18px 0; }
+      header .row { gap: 6px; }
+      .intro { align-items: start; flex-direction: column; gap: 12px; }
+      .intro p { max-width: 44ch; }
+      h1 { font-size: 9.2vw; }
+      nav { grid-template-columns: 1fr; gap: 34px; }
+      nav h2 { font-size: clamp(24px, 5vw, 34px); }
+      .photo { height: clamp(180px, 48vw, 320px); }
+      nav p { max-width: 55ch; margin-bottom: 16px; }
+      footer { flex-wrap: wrap; }
+    }
+    @media (max-width: 480px) {
+      header { height: 68px; }
+      header .secondary { padding: 9px 11px; }
+      header .icon { display: none; }
+    }
+  </style>
+  <header id="mast"></header>
+  <main>
+    <div class="intro">
+      <h1>Methane Field Lab</h1>
+      <p>Three training games take you from a single leak to a survey plan for 200 sites.</p>
+    </div>
+    <nav id="games" aria-label="Choose a game"></nav>
+  </main>
+  <footer class="between">
+    <span>These games use fictional sites and simulated data.</span>
+    <a href="ogi-sim-2/kit-test.html">Explore the 3D sites &nbsp; ↗</a>
+  </footer>
+  <dialog id="modal"></dialog>
+  <script src="assets/ui.js"></script>
+  <script>
+    $("mast").innerHTML =
+      brand("index.html") +
+      '<div class="row">' +
+      btn("About the lab", "about()", "secondary") +
+      btn(svg("M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"), "fullscreen()", "icon") +
+      "</div>";
+    $("mast").querySelector(".icon").title = "Toggle fullscreen";
+    function fullscreen() {
+      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    }
+    const games = [
+      {
+        path: "ogi-sim-2", photo: "03_v1", label: "Detection", duration: "12 min", count: "3 sites",
+        title: "OGI Simulator 2.1", action: "Start inspection",
+        copy: "Use an optical gas imaging camera to trace a plume to its source and tell leaks from lookalikes."
+      },
+      {
+        path: "reconciliation-detective", photo: "17_v2", label: "Reporting", duration: "5–10 min", count: "6 cases",
+        title: "Reconciliation Detective", action: "Choose a case",
+        copy: "Use site records from the hour of a flyover to explain why a measurement differs from the inventory."
+      },
+      {
+        path: "ldar-commander", photo: "08", label: "Strategy", duration: "5–10 min", count: "200 sites",
+        title: "LDAR Program Commander", action: "Plan a program",
+        copy: "Budget for surveys and test your plan against the standard rule over 30 simulated years."
+      },
+    ];
+    $("games").innerHTML = games.map(({path, title, photo, label, count, duration, action, copy}, i) =>
+      `<a href="${path}/index.html">
+        <div class="photo"><img src="imagery/HW_Imagery_${photo}.jpg" alt=""></div>
+        <div class="info"><span class="eyebrow">0${i + 1} &nbsp; / &nbsp; ${label}</span><span>${count} &nbsp; · &nbsp; ${duration}</span></div>
+        <h2>${title}</h2>
+        <p>${copy}</p>
+        <span class="btn primary">${action} ${arrow}</span>
+      </a>`
+    ).join("");
+    function about() {
+      modal(
+        '<div class="eyebrow">Highwood Emissions Management</div><h2>Methane Field Lab</h2><p>Start with the guided OGI tutorial to practise optical gas imaging. Use the detective cases to reconcile measurements, then design a leak detection and repair program for South Field.</p><p>Use a desktop browser with WebGL 2, a mouse and a keyboard. Your preferences and case scores stay in this browser.</p><small>These simulations do not quantify actual emissions or establish regulatory compliance.</small>' +
+          btn("Back to games", "dismiss()", "primary"),
+      );
+    }
+  </script>
+</html>
+

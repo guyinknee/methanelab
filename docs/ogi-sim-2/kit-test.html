@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    Kit viewer · Highwood</title
+  ><link rel="icon" href="../assets/Highwood_Symbol_Dark.png" /><link rel="stylesheet" href="../assets/ui.css" /><style></style>
+  <body>
+    <div id="stage"></div>
+    <div id="app"></div>
+    <dialog id="modal"></dialog>
+    <script src="../assets/three-187.js"></script>
+    <script src="../assets/world-kit.js"></script>
+    <script src="../assets/ui.js"></script>
+    <script>
+      let S;
+      Promise.resolve().then(() => {
+        S = createStage();
+        $("app").innerHTML = header(
+          "Kit " + K.version,
+          '<select id="site" onchange="show()">' +
+            opts(Object.entries(K.names)) +
+            '</select><select id="detail" onchange="show()">' +
+            opts(["walk", "diorama", "map"]) +
+            "</select>" +
+            btn("Thermal", "thermalView()") +
+            '<span id="stats"></span>',
+        );
+        show();
+        loop();
+      });
+      let hot = false;
+      function thermalView() {
+        hot = !hot;
+        K.setThermal(hot);
+      }
+      function show() {
+        hot = false;
+        let type = $("site").value,
+          detail = $("detail").value;
+        S.load(type, { detail, terminal: type === "tankbattery" && detail !== "map" });
+        S.radius = detail === "map" ? 4 : type === "tankbattery" ? 51 : 31;
+        S.target.set(
+          0,
+          detail === "map" ? 0.6 : type === "tankbattery" ? 4 : 1.4,
+          type === "tankbattery" && detail !== "map" ? -5 : 0,
+        );
+      }
+      function loop(t = 0) {
+        S.draw(t * 0.001, hot ? {} : null);
+        let info = S.renderer.info.render;
+        $("stats").textContent = info.calls + " calls · " + fmt(info.triangles) + " triangles";
+        requestAnimationFrame(loop);
+      }
+    </script>
+  </body>
+</html>

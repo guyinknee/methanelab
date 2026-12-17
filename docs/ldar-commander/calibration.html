@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>South Field calibration · Highwood</title
+  ><link rel="icon" href="../assets/Highwood_Symbol_Dark.png" /><link rel="stylesheet" href="../assets/ui.css" />
+  <main class="shell stack">
+    <div class="between"><img class="wordmark" src="../assets/Highwood_FullLogo_Dark.png" alt="Highwood Emissions Management"><a class="btn secondary" href="index.html">Return to Commander</a></div>
+    <div class="eyebrow">Engine verification · Seeds 1–30</div>
+    <h1>South Field calibration</h1>
+    <section id="output" class="card stack">Comparing programs…</section>
+    <p>
+      Mixed program example for instructors. Survey compressors by drone twelve times, fly all sites three times,
+      then survey all batteries and pre-2000 sites twice by drone. All visits are evenly spread through the year.
+    </p>
+  </main>
+  <script src="engine.js"></script>
+  <script>
+    let data = makeData(),
+      baseline = standardRule(data),
+      assets = data.field.sites;
+    function route(test, method, count) {
+      return { siteIds: assets.filter(test).map((a) => a.id), methods: [{ method, weeks: weeksFor(count) }] };
+    }
+    let mix = {
+        groups: [
+          route((a) => a.t === 2, "drone", 12),
+          route((a) => a.t < 3, "aircraft", 3),
+          route((a) => a.t === 1 || a.built < 2000, "drone", 2),
+        ],
+      },
+      empty = { groups: [] };
+    let start = performance.now();
+    function check(x, message) {
+      if (!x) throw Error(message);
+    }
+    function signature(r) {
+      return JSON.stringify(
+        r.leaks.map((l) => [l.site, l.component, l.rate, l.start, l.intermittent, l.maintenance]),
+      );
+    }
+    compareYears(data, mix, 1, (rows) => {
+      let elapsed = performance.now() - start,
+        result = verdict(rows),
+        rule = verdict(rows.map((r) => ({ ...r, player: r.rule }))),
+        mean = rows.reduce((v, r) => v + r.none.n, 0) / rows.length;
+      check(rule.share === 1 && rule.equivalent, "Self comparison failed");
+      for (let i = 1; i <= 30; i++) {
+        let a = simulateYear(data, baseline, i),
+          b = simulateYear(data, mix, i),
+          z = simulateYear(data, empty, i);
+        check(JSON.stringify(a) === JSON.stringify(simulateYear(data, baseline, i)), "Unstable repeat");
+        check(
+          z.cost === 0 && signature(a) === signature(b) && signature(b) === signature(z),
+          "Program-dependent starts",
+        );
+        for (let year of [a, b]) {
+          const usage = {};
+          for (let v of year.visits) {
+            if (v.method === "aircraft") continue;
+            const drone = v.method === "drone";
+            const id = [v.day, drone, v.unit].join("-");
+            usage[id] = (usage[id] || 0) + (drone ? 1 : (v.days ?? data.methods.ogi.days[assets[v.id].t]));
+            check(usage[id] <= (drone ? 8 : 1), "Daily capacity exceeded");
+          }
+          check(
+            year.events.every((e, i) => !i || e.day >= year.events[i - 1].day),
+            "Unordered events",
+          );
+          for (let l of year.leaks)
+            check(
+              Math.abs((l.activeSpans || []).reduce((n, [a, b]) => n + b - a, 0) * 24 * l.rate - l.kg) < 1e-6,
+              "Timeline mismatch",
+            );
+        }
+        for (let l of b.leaks)
+          if (l.foundBy) check(l.found >= l.start && l.found < l.maintenance, "Bad detection date");
+      }
+      console.table(rows);
+      console.log({ result, rule, mean, elapsed });
+      document.getElementById("output").innerHTML =
+        "<h2>Checks passed</h2><p>" +
+        mean.toFixed(1) +
+        " starts per year · " +
+        Math.round(elapsed) +
+        " ms for the 30-year worker comparison</p><table><tr><th>Program</th><th>Median methane</th><th>Median cost</th><th>Score</th><th>At or below rule</th></tr>" +
+        [
+          ["No LDAR", result.none, 0, "—", "—"],
+          ["Standard Rule", rule.base, rule.cost, rule.score, "100%"],
+          ["Mixed program", result.t, result.cost, result.score, Math.round(result.share * 100) + "%"],
+        ]
+          .map(
+            ([k, t, c, s, r]) =>
+              "<tr><td>" +
+              k +
+              "</td><td>" +
+              t.toFixed(1) +
+              " t</td><td>$" +
+              c.toLocaleString("en-US") +
+              "</td><td>" +
+              s +
+              "</td><td>" +
+              r +
+              "</td></tr>",
+          )
+          .join("") +
+        "</table><b>Standard reduction " +
+        (rule.reduction * 100).toFixed(1) +
+        "% · Mixed cost saving " +
+        (100 * (1 - result.cost / result.standard)).toFixed(1) +
+        "%</b><p>Daily capacity, release timelines and event order verified. Repeated runs are identical. All three programs receive the same leak starts. No LDAR costs $0.</p>";
+    });
+  </script>
+</html>

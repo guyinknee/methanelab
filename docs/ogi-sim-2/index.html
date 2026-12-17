@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    OGI Simulator 2.1 · Highwood</title
+  ><link rel="icon" href="../assets/Highwood_Symbol_Dark.png" /><link rel="stylesheet" href="../assets/ui.css" /><style>
+    body {
+      overflow: hidden;
+    }
+    #setup {
+      position: absolute;
+      left: 4vw;
+      top: calc(50vh + 38px);
+      transform: translateY(-50%);
+      width: min(420px, 43vw);
+      padding: clamp(20px, 2.2vw, 34px);
+      max-height: calc(100vh - 100px);
+      overflow: auto;
+      gap: clamp(9px, 1.72vh, 17px);
+      background: #fffffff7;
+    }
+    #setup h1 {
+      font-size: clamp(31px, 3.1vw, 44px);
+    }
+    .version {
+      font: 500 16px Inter;
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: var(--tint);
+      color: var(--accent);
+    }
+    .weather {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .weather button {
+      padding: 11px 4px;
+      flex-direction: column;
+      font-size: 12px;
+    }
+    #location {
+      position: fixed;
+      bottom: 4vh;
+      right: 4vw;
+      color: #fff;
+      text-align: right;
+      text-shadow: 0 2px 6px #0008;
+    }
+    #location .eyebrow {
+      color: #fff;
+    }
+    #stage:has(+ #app #setup):after {
+      content: "";
+      position: absolute;
+      inset: 70% 0 0;
+      background: linear-gradient(transparent, #172c3e78);
+      pointer-events: none;
+    }
+    #hud {
+      position: fixed;
+    }
+    .glass,
+    #aim,
+    #hint,
+    #guide {
+      background: #fffffff5;
+      padding: 11px 15px;
+      box-shadow: 0 3px 13px #16293921;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    #wind {
+      position: absolute;
+      right: 25px;
+      top: 24px;
+    }
+    #wind small {
+      display: block;
+      font-size: 10px;
+    }
+    #compass {
+      border: 1px solid #93a1a4;
+      border-radius: 50%;
+      width: 66px;
+      height: 66px;
+      margin: auto auto 6px;
+      position: relative;
+    }
+    #north,
+    #needle {
+      position: absolute;
+      inset: 0;
+      font-size: 10px;
+    }
+    #needle {
+      font-size: 37px;
+      color: var(--accent);
+    }
+    #top,
+    #controls,
+    #aim,
+    #hint,
+    #guide,
+    #focus {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    #top {
+      top: 24px;
+      gap: 19px;
+    }
+    #clock {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    #reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 26px;
+      height: 26px;
+      filter: drop-shadow(0 1px 1px #000);
+      background:
+        linear-gradient(#fff, #fff) center/100% 2px no-repeat,
+        linear-gradient(#fff, #fff) center/2px 100% no-repeat;
+    }
+    #aim {
+      bottom: 154px;
+    }
+    #hint {
+      bottom: 119px;
+    }
+    #hint:empty,
+    #aim:empty,
+    #guide:empty,
+    #controls:empty {
+      display: none;
+    }
+    #controls {
+      bottom: 20px;
+    }
+    #guide {
+      top: 22%;
+      background: var(--tint);
+      color: #235c30;
+      font-size: 16px;
+    }
+    #feed {
+      position: absolute;
+      inset: 0;
+      border: 12px solid #0c141b;
+      box-shadow: inset 0 0 28px #0007;
+      color: white;
+      text-shadow: 1px 1px 3px #000;
+      padding: 14px;
+      font: bold 14px monospace;
+      white-space: pre;
+    }
+    #feed .between {
+      align-items: start;
+      flex-direction: column;
+    }
+    #focus {
+      bottom: 73px;
+      text-align: center;
+    }
+    #focus .meter {
+      width: 180px;
+      margin-top: 6px;
+    }
+    #focus i {
+      background: var(--green);
+    }
+    #radar {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      border-radius: 50%;
+      background: #f6f6f6ec;
+      border: 4px solid #fff9;
+    }
+    .thermal #radar {
+      top: auto;
+      bottom: 75px;
+    }
+    .thermal #wind {
+      top: 29px;
+    }
+    #readout,
+    #feed .between span,
+    #focus {
+      background: #0d1b25ba;
+      padding: 5px 9px;
+      border-radius: 5px;
+    }
+    #focus .meter {
+      height: 3px;
+      margin-top: 4px;
+    }
+    #feed .between {
+      gap: 4px;
+    }
+    #feed .between span span {
+      padding: 0;
+      background: none;
+    }
+    #aim,
+    #hint {
+      padding: 6px 12px;
+      font-size: 13px;
+      border-radius: 7px;
+    }
+
+    @media (max-width: 1150px) {
+      .thermal #top {
+        top: 90px;
+      }
+      .thermal #controls {
+        font-size: 11px;
+      }
+    }
+    @media (max-height: 660px) {
+      #aim {
+        bottom: 133px;
+      }
+      #hint {
+        bottom: 98px;
+      }
+      #focus {
+        bottom: 55px;
+      }
+      #controls {
+        bottom: 12px;
+        padding: 6px;
+      }
+    }
+    #report {
+      position: fixed;
+      inset: 0;
+      overflow: auto;
+      background: var(--canvas);
+    }
+    #review {
+      position: fixed;
+      left: 3vw;
+      bottom: 4vh;
+      width: 335px;
+    }
+    #report td:first-child {
+      min-width: 160px;
+    }
+    #report td:last-child {
+      max-width: 360px;
+    }
+    @media (max-height: 750px) {
+      #setup {
+        padding: 18px;
+        gap: 8px;
+      }
+      .weather button {
+        padding: 6px 4px;
+      }
+    }
+  </style>
+  <body>
+    <div id="stage"></div>
+    <div id="app"></div>
+    <dialog id="modal"></dialog>
+    <script src="../assets/three-187.js"></script>
+    <script src="../assets/world-kit.js"></script>
+    <script src="../assets/ui.js"></script>
+    <script>
+      const DATA = {
+        scenarios: {
+          wellpad: {
+            name: "Producing well pad",
+            place: "Pad 7",
+            description: "Inspect the polished rod, follow the flowline and check the valve manifold.",
+            leaks: [
+              ["stuffing-box", "Major", "Worn packing around the polished rod."],
+              ["manifold-valve-2", "Moderate", "Gas escaping at the valve stem."],
+              ["flowline-flange", "Minor", "A small weep through the flange gasket."],
+            ],
+            decoys: [
+              ["heater-vent", "steam"],
+              ["engine-exhaust", "exhaust"],
+            ],
+            candidates: [
+              "tank1-hatch",
+              "separator",
+              "manifold-valve-1",
+              "manifold-valve-3",
+              "open-line",
+              "heater-valve",
+              "packing-1",
+            ],
+          },
+          tankbattery: {
+            name: "Tank battery",
+            place: "Battery 3",
+            description: "Inspect the header and tank walls. Use T at a yellow ladder to survey the roofs.",
+            leaks: [
+              ["tank1-sampleport", "Major", "The sample port was left open after gauging."],
+              ["tank2-foamgen", "Moderate", "The chamber seal has deteriorated."],
+              ["pipe-elbow-2", "Minor", "A small leak at the threaded joint."],
+            ],
+            decoys: [
+              ["steam-line-valve", "steam"],
+              ["hot-pipe-section", "shimmer"],
+            ],
+            candidates: [
+              "tank3-hatch",
+              "tank1-vent",
+              "lact-1",
+              "tank2-sampleport",
+              "transfer-pump",
+              "header-flange-2",
+              "tank3-foamgen",
+              "pipe-elbow-3",
+            ],
+          },
+          compressor: {
+            name: "Compressor station",
+            place: "Station B",
+            description: "Survey both compressor skids and the scrubber. Check where vent lines end.",
+            leaks: [
+              ["cap-1", "Moderate", "Gas escaping at the cylinder valve cap gasket."],
+              ["scrubber", "Minor", "Worn dump valve stem packing."],
+              ["blowdown", "Major", "The blowdown valve is passing gas up the vent stack."],
+            ],
+            decoys: [
+              ["engine-exhaust", "exhaust"],
+              ["cooler", "shimmer"],
+            ],
+            candidates: ["packing-2", "cap-2", "fuel", "dehydrator", "packing-1", "tank2-hatch", "blowdown-valve"],
+          },
+          yard: {
+            name: "Training yard",
+            place: "Training",
+            leaks: [["stuffing-box", "Major", "A strong release at the wellhead."]],
+            decoys: [["heater-vent", "steam"]],
+          },
+        },
+        presets: [
+          ["Clear morning", 8, 2.5, "Easy", "morning", "clear"],
+          ["Hot afternoon", 32, 3.5, "Medium", "noon", "clear"],
+          ["Overcast & windy", 12, 8, "Hard", "morning", "cloudy"],
+          ["Random", 0, 0, "Mixed"],
+        ],
+        score: { hit: 100, severity: 50, miss: -75, false: -50, clear: 40, coverage: 50 },
+        seconds: 720,
+        strings: {
+          severity: ["Minor", "Moderate", "Major"],
+          clear: "No leak",
+          palettes: ["White hot", "Black hot", "Iron"],
+          tips: [
+            "Change position to put colder sky behind the source.",
+            "Try a closer view from 3–15 metres away.",
+            "Look across the wind to see the plume drift.",
+            "Hold still until focus locks.",
+          ],
+          grades: ["A · Excellent", "B · Competent", "C · Needs practice", "D · Retrain"],
+          guide: [
+            "Walk toward the wellhead with W A S D. Move the mouse to look.",
+            "Press F to raise the OGI camera.",
+            "Hold still until focus locks. Watch for a horizontal plume.",
+            "Click the stuffing box under the pumpjack. Tag the strong plume as Major.",
+            "Lower the camera with F. Look for white steam above the heater to the right.",
+            "Click the steam vent and choose No leak.",
+            "Training complete. Press Enter to review your survey.",
+          ],
+        },
+      };
+      const L = DATA.strings,
+        sevs = L.severity,
+        keys = Object.keys(DATA.scenarios).filter((k) => k !== "yard"),
+        clamp = (v, a, b) => Math.max(a, Math.min(v, b));
+      let prefs = read("settings", {
+          sensitivity: 1,
+          invert: false,
+          fov: 68,
+          quality: 1,
+          volume: 0.45,
+          hints: true,
+        }),
+        best = read("best", {}),
+        idx = 0,
+        mode = 0,
+        preset = 0,
+        S,
+        phase = "menu",
+        run,
+        held = {},
+        then = 0,
+        now = 0,
+        frame = 0,
+        muted = false,
+        previous,
+        stepTime = 0;
+      const icons = [
+        "M5 16a6 6 0 1 1 14 0M2 17h20M12 2v3M3 7l2 2m16-2-2 2M6 21h12",
+        "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0",
+        "M3 9h10a3 3 0 1 0-3-3M2 13h17a3 3 0 1 0-3-3M4 17h9a2.5 2.5 0 1 1-2.5 2.5",
+        "M3 6h4c4 0 6 12 10 12h4m-3-3 3 3-3 3M3 18h4c4 0 6-12 10-12h4m-3-3 3 3-3 3",
+      ];
+      function menu(reload = true) {
+        phase = "menu";
+        dismiss();
+        soundOff();
+        document.exitPointerLock?.();
+        let type = keys[idx],
+          d = DATA.scenarios[type],
+          p = DATA.presets[preset];
+        $("app").innerHTML =
+          header(
+            "Field training",
+            btn(svg("M3 3h18v18H3zM8 3v18M3 8h18") + " Controls", "help()", "plain") +
+              btn(gear + " Settings", "settings()", "plain") +
+              '<a class="btn" href="../index.html">' +
+              back +
+              " All games</a>",
+          ) +
+          `<div id="setup" class="panel stack"><div class="row"><h1>OGI Simulator</h1><span class="version">2.1</span></div>
+ <div class="between"><div class="eyebrow">Choose a site</div><small>0${idx + 1} / 0${keys.length}</small></div>
+ <div class="between"><button class="icon" aria-label="Previous site" onclick="cycle(-1)">${back}</button><h3>${d.name}</h3><button class="icon" aria-label="Next site" onclick="cycle(1)">${arrow}</button></div>
+ <p>${d.description}</p><hr>
+ <div class="between"><b>Conditions</b><small>${p[1] ? p[1] + " °C · " + p[2] + " m/s · " : ""}${p[3]}</small></div>
+ <div class="weather">${DATA.presets.map((s, i) => btn(svg(icons[i], 25) + s[0], "preset=" + i + ";menu()", i === preset ? "selected" : "")).join("")}</div>
+ <div class="tabs">${["Assessment", "Practice"].map((s, i) => btn(s, "mode=" + i + ";menu(false)", mode === i ? "chosen" : "")).join("")}</div>
+ <small>${mode ? "New leak locations and severities each run." : "Fixed leak locations for comparable scores."} · 12 min</small>
+ ${btn("Start inspection " + arrow, "start()", "bigbtn primary full")}
+ ${btn(play + " Guided tutorial · 2 min", "start(true)", "secondary full")}</div>
+ <div id="location"><div class="eyebrow">Training site</div><h2>${d.place}</h2><div>Best score &nbsp; ${best[type + mode] ?? "—"} / 580</div></div>`;
+        S.orbit = true;
+        S.camera.fov = 45;
+        S.camera.updateProjectionMatrix();
+        S.ratio = 1;
+        S.renderer.shadowMap.enabled = true;
+        if (reload) {
+          let env = DATA.presets[preset === 3 ? 0 : preset];
+          S.load(type, { terminal: type === "tankbattery", ...environment(env), label: d.place });
+          S.wind.speed = env[2];
+          S.wind.angle = 0.18;
+          S.yaw = type === "wellpad" ? 0.59 : -0.48;
+          S.pitch = 0.155;
+          S.radius = type === "wellpad" ? 20 : 25;
+          S.target.set(-6, 2.25, 3);
+          if (type === "tankbattery") {
+            S.yaw = -0.53;
+            S.radius = 43;
+            S.pitch = 0.3;
+            S.target.set(-11.8, 4.1, -9.2);
+          }
+          if (type === "wellpad") S.target.set(-8.4, 2.98, 3.7);
+          S.hover = null;
+          S.click = null;
+        }
+      }
+      function cycle(dir) {
+        idx = (idx + dir + keys.length) % keys.length;
+        menu();
+      }
+      function environment(p) {
+        return {
+          quality: prefs.quality,
+          air: p[1],
+          timeOfDay: p[4],
+          weather: p[5],
+          shadow: [1024, 2048, 4096][prefs.quality],
+        };
+      }
+      function start(tutorial = false) {
+        dismiss();
+        phase = "loading";
+        let type = tutorial ? "yard" : keys[idx],
+          d = DATA.scenarios[type],
+          p = DATA.presets[tutorial ? 0 : preset === 3 ? Math.floor(Math.random() * 3) : preset],
+          leaks = d.leaks.map((a) => [...a]);
+        if (mode && !tutorial) {
+          let pool = [...d.candidates, ...leaks.map((l) => l[0])];
+          leaks = leaks.map(() => [
+            pool.splice(Math.floor(Math.random() * pool.length), 1)[0],
+            sevs[Math.floor(Math.random() * 3)],
+            "Practice release at this fitting.",
+          ]);
+        }
+        run = {
+          tutorial,
+          type,
+          d,
+          p,
+          leaks,
+          decoys: d.decoys,
+          left: tutorial ? 120 : DATA.seconds,
+          seen: new Set(),
+          tags: {},
+          time: 0,
+          yaw: 0,
+          pitch: 0,
+          zoom: 1,
+          focus: 0,
+          up: false,
+          hs: false,
+          pal: 0,
+          span: 1,
+          roof: false,
+          guide: 0,
+          history: {},
+          moved: 0,
+        };
+        S.orbit = false;
+        S.camera.position.set(tutorial ? 0.38 : type === "tankbattery" ? -12 : 0, 1.69, tutorial ? 8 : 13);
+        S.camera.rotation.order = "YXZ";
+        S.camera.rotation.set(0, 0, 0);
+        S.load(type, {
+          terminal: type === "tankbattery",
+          ...environment(p),
+          detail: "walk",
+          label: d.place,
+        });
+        quality();
+        for (let [id, sev] of [...leaks, ...d.decoys]) {
+          let n = sevs.indexOf(sev),
+            q = S.add(S.site.get(id), n >= 0 ? "methane" : sev, {
+              size: n >= 0 ? [0.59, 0.87, 1.23][n] : 1,
+              count: [76, 146, 228][prefs.quality],
+            });
+          q.id = id;
+        }
+        $("app").innerHTML =
+          `<div id="hud" class="hud"><div id="top" class="glass row"><strong>${d.place}</strong><span id="clock"></span><span id="covered"></span><span id="tagged"></span></div>
+ <div id="wind" class="glass center"><div id="compass"><b id="north">N</b><span id="needle">↑</span></div><b id="speed"></b><small>Wind direction</small></div>
+ <div id="reticle"></div><div id="aim"></div><div id="hint"></div><div id="guide"></div>
+ <div id="feed" hidden><div class="between"><span id="readout"></span><span><b style="color:#ff5d3b">●</b> REC &nbsp; <span id="battery"></span> ▰</span></div>
+ <div id="focus"></div></div><canvas id="radar" width="170" height="170"></canvas><div id="controls" class="glass"></div></div>`;
+        tone(490, 0.13, prefs.volume * 0.06);
+        audioStart();
+        capture();
+      }
+      function capture() {
+        dismiss();
+        phase = "capture";
+        held = {};
+        if (document.pointerLockElement) {
+          phase = "play";
+          return;
+        }
+        try {
+          let promise = S.el.requestPointerLock();
+          promise?.catch(() => {
+            if (phase === "capture") pause("Click Resume to capture the mouse.");
+          });
+        } catch {
+          pause("Click Resume to capture the mouse.");
+        }
+      }
+      document.onpointerlockchange = () => {
+        if (document.pointerLockElement === S.el && phase === "capture") {
+          phase = "play";
+          then = performance.now();
+          run.lockAt = then;
+        } else if (!document.pointerLockElement && phase === "play") pause();
+      };
+      document.onpointerlockerror = () => {
+        if (phase === "capture") pause("The browser released the mouse. Click Resume to continue.");
+      };
+      function release(next) {
+        phase = next;
+        held = {};
+        document.exitPointerLock?.();
+        soundOff();
+      }
+      function pause(msg = "") {
+        release("pause");
+        modal(
+          `<div class="eyebrow">${run.d.name}</div><h2>Inspection paused</h2><p>${msg || "Your timer is stopped."}</p>${btn("Resume", "capture()", "primary bigbtn") + btn("Restart", "start(run.tutorial)") + btn("Settings", "settings()") + btn("Controls", "help()") + btn("Finish inspection", "finish()") + btn("Quit to menu", "menu()", "plain")}`,
+        );
+      }
+      $("modal").oncancel = (e) => {
+        e.preventDefault();
+        if (phase === "tag") capture();
+        else if (phase === "pause") pause();
+        else dismiss();
+      };
+      function onDeck(x, z) {
+        const roofs = S.site.roofs;
+        return (
+          roofs.some((b) => Math.hypot(x - b.x, z - b.z) <= b.r - 0.37) ||
+          (Math.abs(z - roofs[0].z) <= 0.49 && x >= roofs[0].x && x <= roofs.at(-1).x)
+        );
+      }
+      function startClimb(r) {
+        if (!r.ladder || r.climb) return;
+        r.climb = {
+          spot: r.ladder,
+          elapsed: 0,
+          start: S.camera.position.clone(),
+          yaw: Math.atan2(Math.sin(r.yaw), Math.cos(r.yaw)),
+          pitch: r.pitch,
+        };
+        r.up = false;
+        r.focus = 0;
+        K.setThermal(false);
+        held = {};
+      }
+      function move(dt) {
+        let r = run,
+          c = S.camera,
+          pos = c.position,
+          v = K.V((held.KeyD || 0) - (held.KeyA || 0), 0, (held.KeyS || 0) - (held.KeyW || 0))
+            .normalize()
+            .applyAxisAngle(K.V(0, 1, 0), r.yaw)
+            .multiplyScalar(dt * (r.up ? 1.65 : 4));
+        if (r.climb) {
+          let m = r.climb,
+            { base, top } = m.spot;
+          m.elapsed += dt;
+          const u = Math.min(m.elapsed / 3.25, 1),
+            a = r.roof ? 1 - u : u;
+          const smooth = THREE.MathUtils.smoothstep,
+            approach = smooth(u, 0, 0.17);
+          const up = smooth(a, 0.11, 0.88),
+            stepOver = smooth(a, 0.79, 0.99);
+          const dest = base.clone().lerp(top, stepOver);
+          dest.y = 1.69 + up * top.y;
+          pos.lerpVectors(m.start, dest, approach);
+          r.yaw = m.yaw * (1 - approach);
+          const pitch = r.roof ? -0.43 : 0.64;
+          r.pitch = THREE.MathUtils.lerp(
+            m.pitch,
+            THREE.MathUtils.lerp(pitch, r.roof ? 0 : -0.22, smooth(u, 0.74, 1)),
+            approach,
+          );
+          if (u === 1) {
+            r.roof = !r.roof;
+            r.climb = null;
+            held = {};
+          }
+          r.moved = now;
+        } else if (v.lengthSq()) {
+          r.moved = now;
+          r.guide = Math.max(r.guide, 1);
+          for (let k of ["x", "z"]) {
+            let old = pos[k],
+              bound = S.site.bound;
+            pos[k] = clamp(old + v[k], -bound, bound);
+            const blocked = r.roof
+              ? !onDeck(pos.x, pos.z)
+              : S.site.colliders.some((b) =>
+                  b.radius
+                    ? Math.hypot(pos.x - b.x, pos.z - b.z) < b.radius + 0.33
+                    : Math.abs(pos.x - b.x) < b.w + 0.28 && Math.abs(pos.z - b.z) < b.d + 0.28,
+                );
+            if (blocked) pos[k] = old;
+          }
+          pos.y = (r.roof ? S.site.roofs[0].deck : 0) + 1.69 + 0.018 * Math.sin(now * (r.up ? 9 : 13));
+        }
+        r.ladder =
+          !r.climb &&
+          S.site.climbSpots.find((s) => {
+            const target = r.roof ? s.top : s.base;
+            return Math.hypot(pos.x - target.x, pos.z - target.z) < (r.roof ? 1.5 : 1.9);
+          });
+        c.rotation.set(r.pitch, r.yaw, 0);
+        c.fov = prefs.fov / (r.up ? r.zoom : 1);
+        c.updateProjectionMatrix();
+        c.updateMatrixWorld();
+        if (r.tutorial && r.guide === 1 && r.up) r.guide = 2;
+        if (r.up) {
+          let old = r.focus;
+          r.focus = clamp(r.focus + dt * (now - r.moved < 0.125 ? -3.6 : 1.08), 0, 1);
+          if (old < 1 && r.focus === 1) {
+            cue(978);
+            if (r.guide >= 2) r.guide = Math.max(r.guide, 3);
+          }
+        }
+        S.wind.speed = r.p[2] + Math.sin(r.time * (r.p[2] > 6 ? 1 : 0.28)) * (r.p[2] > 6 ? 0.96 : 0.48);
+        S.wind.angle = 0.16 + 0.34 * Math.sin(r.time * 0.085) + 0.07 * Math.cos(r.time * 0.39);
+        if (r.tutorial && r.guide === 2 && r.focus === 1) r.guide = 3;
+        if (r.up && r.history)
+          for (let q of S.effects) {
+            if (q.kind !== "methane") continue;
+            let v = q.origin.clone().project(c);
+            if (Math.abs(v.x) < 0.28 && Math.abs(v.y) < 0.29 && v.z < 1) r.history[q.id] = advice(q);
+          }
+      }
+      function factors(q) {
+        let v = q.origin.clone().sub(S.camera.position),
+          d = v.length(),
+          angle = Math.abs(
+            v
+              .setY(0)
+              .normalize()
+              .dot(K.V(Math.cos(S.wind.angle), 0, Math.sin(S.wind.angle))),
+          );
+        return [
+          d < 1.5
+            ? 0.55
+            : d <= 15
+              ? 1
+              : d <= 45
+                ? Math.min(1, (1 - ((d - 15) / 30) * 0.85) * (1 + 0.5 * (1 - 1 / run.zoom)))
+                : 0.1,
+          1 - 0.55 * angle,
+          clamp(1.25 - S.wind.speed / 9, 0.35, 1),
+          0.12 + 0.88 * run.focus,
+        ];
+      }
+      function strength(q) {
+        return q.kind === "methane" ? factors(q).reduce((a, b) => a * b, 1) : 1;
+      }
+      function advice(q) {
+        let [d, a, w, f] = factors(q);
+        return L.tips[f < 0.7 ? 3 : d < 0.85 ? 1 : a < 0.72 ? 2 : 0];
+      }
+      document.addEventListener("mousemove", (e) => {
+        if (phase !== "play" || run.climb || performance.now() - run.lockAt < 110) return;
+        let r = run,
+          s = (0.0022 * prefs.sensitivity) / (r.up ? r.zoom : 1);
+        r.yaw -= e.movementX * s;
+        r.pitch = clamp(r.pitch - e.movementY * s * (prefs.invert ? -1 : 1), -1.53, 1.53);
+        if (e.movementX || e.movementY) {
+          r.moved = now;
+          if (Math.hypot(e.movementX, e.movementY) * s > 0.025) r.focus = Math.min(r.focus, 0.32);
+        }
+      });
+      document.addEventListener("wheel", (e) => {
+        if (phase === "play" && run.up) {
+          run.zoom = clamp(run.zoom - 0.25 * Math.sign(e.deltaY), 1, 4);
+          run.focus = 0;
+          run.moved = now;
+        }
+      });
+      document.onkeydown = (e) => {
+        if (phase !== "play" || e.repeat || run.climb) return;
+        let r = run;
+        held[e.code] = 1;
+        if (e.code === "KeyF") {
+          r.up = !r.up;
+          r.focus = 0;
+          K.setThermal(r.up, r.pal);
+          cue(r.up ? 603 : 350);
+          if (r.up && r.guide >= 1) r.guide = Math.max(2, r.guide);
+          if (!r.up && r.guide === 4) r.guide = 5;
+        }
+        if (e.code === "KeyP" && r.up) K.setThermal(true, (r.pal = (r.pal + 1) % 3));
+        if (e.code === "KeyH" && r.up) {
+          r.hs = !r.hs;
+          cue(r.hs ? 1250 : 650);
+        }
+        if (r.up && (e.code === "BracketLeft" || e.code === "BracketRight"))
+          r.span = clamp(r.span * (e.code === "BracketLeft" ? 0.8 : 1.25), 0.25, 3);
+        if (e.code === "KeyR" && r.up) {
+          r.span = 1;
+          r.zoom = 1;
+          r.focus = 0;
+          r.moved = now;
+        }
+        if (e.code === "KeyT") startClimb(r);
+        if (e.code === "Enter") {
+          // Prevent Enter also activating the newly focused confirmation button.
+          e.preventDefault();
+          release("pause");
+          modal(
+            "<h2>End inspection?</h2><p>Review your tags and see the hidden sources.</p>" +
+              btn("View report", "finish()", "primary") +
+              btn("Keep inspecting", "capture()"),
+          );
+        }
+        if (e.code === "Escape") pause();
+      };
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && phase === "play") pause();
+      });
+      document.onkeyup = (e) => (held[e.code] = 0);
+      // Visibility uses slab intersections against the structural bounds. Only component
+      // meshes participate in the precise crosshair raycast.
+      function clearSight(p, q) {
+        const a = q.clone().sub(p);
+        return !S.site.colliders.some((b) => {
+          const h = b.h === 10 ? (b.d >= 1.4 ? 2.24 : b.d > 0.9 ? 1.88 : b.d < 0.4 ? 1 : 1.31) : b.h;
+          if (q.y >= h && p.y >= h) return false;
+          if (b.radius) {
+            // Intersect the sight segment below roof height with the actual round shell.
+            let lo = 0.001,
+              hi = 0.999;
+            if (q.y >= h) hi = Math.min(hi, (h - p.y) / a.y);
+            if (p.y >= h) lo = Math.max(lo, (h - p.y) / a.y);
+            if (hi <= lo) return false;
+            const dx = p.x - b.x,
+              dz = p.z - b.z;
+            const t = clamp(-(dx * a.x + dz * a.z) / Math.max(0.00001, a.x * a.x + a.z * a.z), lo, hi);
+            return Math.hypot(dx + t * a.x, dz + t * a.z) < b.radius - 0.025;
+          }
+          if (Math.abs(q.x - b.x) < b.w + 0.12 && Math.abs(q.z - b.z) < b.d + 0.12) return false;
+          let near = 0.01,
+            far = 0.98;
+          for (let [axis, lo, hi] of [
+            ["x", b.x - b.w, b.x + b.w],
+            ["z", b.z - b.d, b.z + b.d],
+            ["y", 0, h],
+          ]) {
+            if (Math.abs(a[axis]) < 0.00001) {
+              if (p[axis] < lo || p[axis] > hi) return false;
+              continue;
+            }
+            let t0 = (lo - p[axis]) / a[axis],
+              t1 = (hi - p[axis]) / a[axis];
+            near = Math.max(near, Math.min(t0, t1));
+            far = Math.min(far, Math.max(t0, t1));
+            if (near >= far) return false;
+          }
+          return near < far;
+        });
+      }
+      function inspect() {
+        let r = run,
+          c = S.camera,
+          v = c.getWorldDirection(K.V()),
+          p = c.position;
+        r.target = S.pick();
+        // Give small fittings a few pixels of aim tolerance, constrained by visibility.
+        if (!r.target) {
+          let closest = 10;
+          for (let obj of S.site.components) {
+            let a = obj.anchor.clone().project(c);
+            if (a.z > 1 || a.z < 0) continue;
+            const d = Math.hypot(a.x * innerWidth, a.y * innerHeight) / 2;
+            if (d < closest && obj.anchor.distanceTo(p) < 18 && clearSight(p, obj.anchor)) {
+              closest = d;
+              r.target = obj;
+            }
+          }
+        }
+        if (r.target && (r.target.anchor.distanceTo(p) > 22 || !clearSight(p, r.target.anchor))) r.target = null;
+        for (let obj of S.site.components) {
+          let a = obj.anchor.clone().sub(p);
+          if (a.length() <= 12 && a.normalize().dot(v) > 0.983 && clearSight(p, obj.anchor)) r.seen.add(obj.id);
+        }
+        if (r.target && r.target.anchor.distanceTo(p) <= 12) r.seen.add(r.target.id);
+      }
+
+      function tag(i) {
+        let r = run;
+        if (i >= 0) {
+          let id = r.target.id;
+          r.tags[id] = [...sevs, L.clear][i];
+          cue(760);
+          if (r.tutorial) {
+            if (r.tags["stuffing-box"] === "Major") r.guide = r.tags["heater-vent"] === L.clear ? 6 : r.up ? 4 : 5;
+            else r.guide = 3;
+          }
+        }
+        capture();
+      }
+      function choose() {
+        if (phase !== "play" || run.climb) return;
+        let c = run.target;
+        if (!c) return;
+        // Keep the pose used by the crosshair ray even if a cursor warp arrived with the click.
+        run.yaw = S.camera.rotation.y;
+        run.pitch = S.camera.rotation.x;
+        release("tag");
+        modal(
+          `<div class="eyebrow">Component tag</div><h2>${c.label}</h2><p>${run.tags[c.id] ? "Current tag · " + run.tags[c.id] : "Classify the release at this component."}</p><div class="three">${sevs.map((s, i) => btn(s, "tag(" + i + ")")).join("")}</div>${btn("No leak", "tag(3)", "dark") + btn("Cancel", "tag(-1)", "plain")}`,
+        );
+      }
+      function coverage() {
+        return Math.floor((100 * run.seen.size) / S.site.components.length);
+      }
+      function radar() {
+        let g = $("radar").getContext("2d"),
+          p = S.camera.position;
+        g.clearRect(0, 0, 170, 170);
+        g.save();
+        g.translate(85, 85);
+        g.rotate(run.yaw);
+        if (S.site.roofs.length) g.scale(0.69, 0.69);
+        for (let b of S.site.colliders) {
+          g.fillStyle = "#8f9f9f65";
+          if (b.radius) {
+            g.beginPath();
+            g.arc(4 * (b.x - p.x), 4 * (b.z - p.z), 4 * b.radius, 0, 2 * PI);
+            g.fill();
+            continue;
+          }
+          g.fillRect(4 * (b.x - p.x - b.w), 4 * (b.z - p.z - b.d), b.w * 8, b.d * 8);
+        }
+        for (let c of S.site.components) {
+          g.fillStyle = run.tags[c.id] ? "#e8590c" : run.seen.has(c.id) ? "#158477" : "#596876";
+          g.beginPath();
+          g.arc((c.anchor.x - p.x) * 4, (c.anchor.z - p.z) * 4, 2.4, 0, 2 * PI);
+          g.fill();
+        }
+        for (let s of S.site.climbSpots) {
+          let a = run.roof ? s.top : s.base;
+          g.fillStyle = "#a86000";
+          g.fillRect((a.x - p.x) * 4 - 5, (a.z - p.z) * 4 - 3, 10, 7);
+          g.fillStyle = "#ffe279";
+          for (let j = -3; j <= 3; j += 3) g.fillRect((a.x - p.x) * 4 + j - 1, (a.z - p.z) * 4 - 2, 2, 5);
+        }
+        g.restore();
+        g.fillStyle = "#102c40";
+        g.beginPath();
+        g.moveTo(85, 76);
+        g.lineTo(91, 92);
+        g.lineTo(85, 89);
+        g.lineTo(79, 92);
+        g.fill();
+      }
+      const PI = Math.PI;
+      function hud() {
+        let r = run,
+          w = S.wind,
+          s = Math.ceil(r.left),
+          a = r.target;
+        $("clock").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+        $("covered").textContent = coverage() + "% inspected";
+        $("tagged").textContent = Object.keys(r.tags).length + " tagged";
+        $("needle").style.transform = "rotate(" + (r.yaw + w.angle + PI / 2) + "rad)";
+        $("north").style.transform = "rotate(" + r.yaw + "rad)";
+        $("speed").textContent = w.speed.toFixed(1) + " m/s";
+        $("aim").textContent = a
+          ? a.label +
+            " · " +
+            a.anchor.distanceTo(S.camera.position).toFixed(1) +
+            " m" +
+            (r.tags[a.id] ? " · " + r.tags[a.id] : "")
+          : "";
+        $("hint").textContent = r.climb
+          ? (r.roof ? "Descending" : "Climbing") + " · " + r.climb.spot.label
+          : r.ladder && !a
+            ? "T  ·  " + (r.roof ? "Descend ladder" : "Climb ladder") + " · " + r.ladder.label
+            : a
+              ? "Click to tag"
+              : "";
+        $("feed").hidden = !r.up;
+        $("hud").classList.toggle("thermal", r.up);
+        $("radar").hidden = !prefs.hints;
+        if (r.up) {
+          $("readout").textContent =
+            L.palettes[r.pal] +
+            "   " +
+            r.zoom.toFixed(2) +
+            "×   " +
+            (r.range || []).join(" … ") +
+            " °C   HS " +
+            (r.hs ? (r.focus < 0.97 ? "SETTLING" : "ON") : "OFF");
+          $("battery").textContent = Math.round(100 - r.time / 24) + "%";
+          $("focus").innerHTML =
+            (r.focus === 1 ? "FOCUS LOCKED" : "HOLD STEADY") +
+            '<div class="meter"><i style="width:' +
+            r.focus * 100 +
+            '%"></i></div>';
+        }
+        $("controls").textContent = prefs.hints
+          ? (r.up
+              ? "F  Lower  ·  Wheel  Zoom  ·  P  Palette  ·  H  Sensitivity  ·  [ ]  Span  ·  R  Reset"
+              : "WASD  Walk  ·  F  Camera  ·  Click  Tag") + "  ·  Enter  Finish  ·  Esc  Pause"
+          : "";
+        $("guide").textContent = r.tutorial
+          ? L.guide[r.guide]
+          : prefs.hints && r.type === "tankbattery" && r.time < 5 && !r.up && !r.climb && !r.ladder
+            ? "T at a yellow ladder · Walk across the roof bridges"
+            : "";
+        radar();
+      }
+
+      function evaluate(r, cov) {
+        const s = DATA.score;
+        let points = cov >= 80 ? s.coverage : 0,
+          hits = 0,
+          cleared = 0,
+          falseAlarms = 0,
+          rows = [];
+        for (let [id, sev, note] of [...r.leaks, ...r.decoys]) {
+          let v = r.tags[id],
+            positive = sevs.includes(v),
+            decoy = !sevs.includes(sev),
+            p = 0;
+          if (!decoy) {
+            if (positive) {
+              hits++;
+              p = s.hit + (v === sev ? s.severity : 0);
+            } else {
+              p = s.miss;
+              note += " " + (r.history[id] || L.tips[rows.length % 4]);
+            }
+          } else {
+            note =
+              sev === "steam"
+                ? "Look for white vapour with the camera lowered."
+                : sev === "shimmer"
+                  ? "A hot band flickers in place."
+                  : "Hot exhaust rises above the stack.";
+            if (v === L.clear) {
+              cleared++;
+              p = s.clear;
+            } else if (positive) {
+              falseAlarms++;
+              p = s.false;
+            }
+          }
+          points += p;
+          rows.push([id, sev, v || "—", p, note]);
+        }
+        for (let [id, v] of Object.entries(r.tags))
+          if (!rows.some((a) => a[0] === id)) {
+            let p = v === L.clear ? 0 : s.false;
+            if (p) falseAlarms++;
+            points += p;
+            rows.push([id, L.clear, v, p, "No release here."]);
+          }
+        let max = r.leaks.length * (s.hit + s.severity) + r.decoys.length * s.clear + s.coverage,
+          f = points / max;
+        return {
+          rows,
+          max,
+          grade: L.grades[f >= 0.85 ? 0 : f >= 0.6 ? 1 : f >= 0.35 ? 2 : 3],
+          points,
+          hits,
+          cleared,
+          falseAlarms,
+        };
+      }
+      function finish() {
+        release("report");
+        dismiss();
+        K.setThermal(false);
+        let r = run,
+          cov = coverage(),
+          res = evaluate(r, cov);
+        r.result = res;
+        if (!r.tutorial) {
+          let k = r.type + mode;
+          best[k] = Math.max(best[k] ?? -999, res.points);
+          save("best", best);
+        }
+        let heads = ["Component", "Source", "Tag", "Points", "Field notes"];
+        r.exportRows = [
+          [
+            r.d.name,
+            r.p[0],
+            r.tutorial ? "Tutorial" : mode ? "Practice" : "Assessment",
+            res.points,
+            res.grade,
+            cov + "%",
+          ],
+          heads,
+          ...res.rows,
+        ];
+        $("app").innerHTML =
+          `<div id="report">${header("Survey report", btn("Back to menu", "menu()"))}<main class="shell stack"><div class="between"><div><div class="eyebrow">${r.p[0]} · ${r.tutorial ? "Tutorial" : mode ? "Practice" : "Assessment"}</div><h1>${r.d.name}</h1></div><div class="center"><h2>${res.points} / ${res.max}</h2>${res.grade}</div></div>
+ <section class="card grid">${[
+   ["Leaks found", res.hits + " / " + r.leaks.length],
+   ["Decoys cleared", res.cleared + " / " + r.decoys.length],
+   ["False alarms", res.falseAlarms],
+   ["Coverage", cov + "%"],
+   ["Thoroughness", cov >= 80 ? "+50" : "0"],
+ ]
+   .map((a) => '<div class="metric">' + a[0] + "<b>" + a[1] + "</b></div>")
+   .join("")}</section>
+ <div class="card"><table><tr>${heads.map((h) => "<th>" + h + "</th>").join("")}</tr>${res.rows.map(([id, ...row]) => "<tr><td><b>" + S.site.get(id).label + "</b></td>" + row.map((a) => "<td>" + a + "</td>").join("") + "</tr>").join("")}</table></div>
+ <p>${cov < 80 ? "Inspect at least 80% of components for the 50-point bonus. " : ""}Watch plume movement across the wind and try another background before clearing a component.</p>
+ <div class="wrap">${btn("Review leaks " + arrow, "review(0)", "primary bigbtn") + btn("Download CSV", "csv('inspection',run.exportRows)") + btn("Try again", "start(run.tutorial)")}</div></main></div>`;
+      }
+      function review(i) {
+        let r = run;
+        if (i < 0 || i >= r.leaks.length) return finish();
+        let [id, sev, note] = r.leaks[i],
+          c = S.site.get(id),
+          v = K.V(-Math.sin(S.wind.angle), 0, Math.cos(S.wind.angle));
+        phase = "review";
+        let to = c.anchor.clone().addScaledVector(v, 8);
+        to.y = Math.max(1.8, to.y + 0.55);
+        if (r.type === "tankbattery" && id.includes("sampleport")) to.y += 1.1;
+        if (!clearSight(to, c.anchor)) {
+          let alt = c.anchor.clone().addScaledVector(v, -8);
+          alt.y = to.y;
+          if (clearSight(alt, c.anchor)) to = alt;
+          else to.y += 3.3;
+        }
+        r.travel = {
+          from: S.camera.position.clone(),
+          to,
+          look: c.anchor.clone().add(K.V(0.64, 0.42, 0)),
+          time: now,
+        };
+        S.camera.fov = 43;
+        S.camera.updateProjectionMatrix();
+        K.setThermal(true, 0);
+        S.effects.forEach((q) => (q.mesh.visible = q.id === id));
+        $("app").innerHTML =
+          `<div id="review" class="panel stack"><div class="eyebrow">Leak ${i + 1} of ${r.leaks.length} · ${sev} · ${sevs.includes(r.tags[id]) ? "Found" : "Missed"}</div><h3>${c.label}</h3><p>${note}</p><div class="between">${btn("Report", "finish()") + btn(i === r.leaks.length - 1 ? "Finish" : "Next " + arrow, "review(" + (i + 1) + ")", "primary")}</div></div>`;
+      }
+      let audioNodes = [];
+      function cue(f) {
+        tone(f, 0.1, prefs.volume * 0.055);
+      }
+      function audioStart() {
+        if (!audioCtx) return;
+        if (audioNodes.length) return;
+        let a = audioCtx,
+          b = a.createBuffer(1, a.sampleRate * 2, a.sampleRate),
+          arr = b.getChannelData(0);
+        for (let i = 0; i < arr.length; i++) arr[i] = Math.random() * 2 - 1;
+        for (let f of [0, 61, 29, 0]) {
+          let src = f ? a.createOscillator() : a.createBufferSource(),
+            amp = a.createGain(),
+            filter = a.createBiquadFilter();
+          if (f) {
+            src.frequency.value = f;
+            src.type = "triangle";
+          } else {
+            src.buffer = b;
+            src.loop = true;
+          }
+          filter.frequency.value = 370;
+          src.connect(filter).connect(amp).connect(a.destination);
+          amp.gain.value = 0;
+          src.start();
+          audioNodes.push(amp);
+        }
+      }
+      function soundOff() {
+        audioNodes.forEach((n) => (n.gain.value = 0));
+      }
+      function sounds() {
+        let pos = S.camera.position,
+          vol = prefs.volume,
+          near = (id) => 1 / (1 + (S.site.get(id)?.anchor.distanceTo(pos) ?? 1e4) * 0.31);
+        let levels = [
+          S.wind.speed * 0.016,
+          near("engine") * 0.21,
+          near("stuffing-box") * (0.09 + 0.09 * Math.cos(now * 2.1)),
+          near("heater-vent") * 0.36,
+        ];
+        audioNodes.forEach((n, i) => (n.gain.value = levels[i] * vol));
+        if (
+          now - run.moved < 0.12 &&
+          now - stepTime > (run.up ? 0.57 : 0.39) &&
+          (run.climb || held.KeyW || held.KeyA || held.KeyS || held.KeyD)
+        ) {
+          tone(run.roof || run.climb ? 322 : 96, 0.125, vol * 0.085);
+          stepTime = now;
+        }
+      }
+      function quality() {
+        S.ratio = [0.66, 1, Math.min(1.5, devicePixelRatio)][prefs.quality];
+        S.renderer.shadowMap.enabled = true;
+        S.resize();
+      }
+      function settings() {
+        modal(
+          "<h2>Settings</h2>" +
+            [
+              ["sensitivity", "Mouse sensitivity", 0.2, 2.5, 0.1],
+              ["fov", "Field of view", 48, 93, 1],
+              ["volume", "Volume", 0, 1, 0.05],
+            ]
+              .map(
+                ([k, t, a, b, s]) =>
+                  `<label class="between">${t} <input type="range" min="${a}" max="${b}" step="${s}" value="${prefs[k]}" oninput="prefs.${k}=+this.value;this.nextElementSibling.textContent=this.value"><span>${prefs[k]}</span></label>`,
+              )
+              .join("") +
+            `<label class="between">Graphics quality<select onchange="prefs.quality=+this.value">${opts(
+              [
+                [0, "Low"],
+                [1, "Medium"],
+                [2, "High"],
+              ],
+              prefs.quality,
+            )}</select></label>` +
+            [
+              ["invert", "Invert Y"],
+              ["hints", "Hints and mini-map"],
+            ]
+              .map(
+                ([k, t]) =>
+                  `<label class="between">${t}<input type="checkbox" ${prefs[k] ? "checked" : ""} onchange="prefs.${k}=this.checked"></label>`,
+              )
+              .join("") +
+            btn("Save settings", "save('settings',prefs);quality();phase==='pause'?pause():menu()", "primary"),
+        );
+      }
+      function help() {
+        modal(
+          `<h2>Field controls</h2><p>Find three leaks and clear two false positives. Inspect at least 80% of components for a bonus. On the map, grey means unchecked, teal inspected and orange tagged.</p><table>${[
+            ["W A S D · Mouse", "Walk and look"],
+            ["F · Scroll", "Raise camera and zoom"],
+            ["P · H", "Cycle the palette or amplify moving plumes"],
+            ["[   ]   ·   R", "Adjust span or reset to automatic"],
+            ["Click", "Tag or replace a finding"],
+            ["T", "Climb or descend at a yellow ladder"],
+            ["Enter · Esc", "Finish or pause"],
+          ]
+            .map((a) => "<tr><td><b>" + a[0] + "</b></td><td>" + a[1] + "</td></tr>")
+            .join(
+              "",
+            )}</table><div class="banner">Look across the wind and hold still. A plume can look light against cold sky and dark against warm steel. Press H and wait for focus lock to bring out faint motion. Lower the camera to check for steam.</div><small>Illustrative training simulation. Plume appearance does not quantify emissions.</small>` +
+            btn("Back", "phase==='pause'?pause():dismiss()", "primary"),
+        );
+      }
+      function loop(ms) {
+        requestAnimationFrame(loop);
+        let dt = Math.max(0, (ms - then) * 0.001);
+        then = ms;
+        now = ms * 0.001;
+        if (phase === "menu") {
+          if (ms - frame > 33) {
+            frame = ms;
+            S.draw(now);
+          }
+          return;
+        }
+        if (phase === "review") {
+          let a = run.travel,
+            t = clamp((now - a.time) / 1.3, 0, 1);
+          S.camera.position.lerpVectors(a.from, a.to, t * t * (3 - 2 * t));
+          S.camera.lookAt(a.look);
+          S.draw(now, { force: true });
+          return;
+        }
+        if (phase !== "play" || document.pointerLockElement !== S.el) return;
+        let r = run;
+        r.time += dt;
+        r.left -= dt;
+        if (r.left <= 0) return finish();
+        move(Math.min(dt, 0.085));
+        inspect();
+        sounds();
+        if (!r.up || ms - frame >= 32) {
+          frame = ms;
+          r.range = S.draw(
+            now,
+            r.up
+              ? { focus: r.focus, span: r.span, hs: r.hs, strength, width: [768, 1280, 1680][prefs.quality] }
+              : null,
+          );
+          hud();
+        }
+      }
+      Promise.resolve().then(() => {
+        S = createStage();
+        S.el.addEventListener("mousedown", choose);
+        menu();
+        requestAnimationFrame(loop);
+      });
+    </script>
+  </body>
+</html>

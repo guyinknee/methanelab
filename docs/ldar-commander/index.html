@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    LDAR Program Commander · Highwood</title
+  ><link rel="icon" href="../assets/Highwood_Symbol_Dark.png" /><link rel="stylesheet" href="../assets/ui.css" /><style>
+    body {
+      overflow: hidden;
+    }
+    #field {
+      display: grid;
+      grid-template-columns: 1fr clamp(365px, 30vw, 470px);
+      height: calc(100vh - 76px);
+    }
+    #rail {
+      padding: 24px;
+      background: #ffffff;
+      box-shadow: -10px 0 25px #17263614;
+      z-index: 1;
+      gap: 12px;
+      scroll-padding-bottom: 80px;
+    }
+    #rail .metric b {
+      font-size: 21px;
+    }
+    #map {
+      position: relative;
+      overflow: hidden;
+    }
+    #map canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #overlay {
+      cursor: pointer;
+    }
+    #tip,
+    #caption,
+    #legend,
+    .tools {
+      position: absolute;
+      left: 18px;
+      background: #fffffff2;
+      padding: 9px 14px;
+      border-radius: 9px;
+      box-shadow: 0 4px 12px #17273917;
+      font-size: 12px;
+    }
+    #tip {
+      pointer-events: none;
+      z-index: 2;
+    }
+    #legend {
+      bottom: 16px;
+    }
+    #caption {
+      right: 16px;
+      left: auto;
+      top: 18px;
+      font-weight: 500;
+    }
+    .tools {
+      top: 14px;
+      padding: 5px;
+    }
+    .tools button,
+    .tools select {
+      padding: 7px 10px;
+    }
+    .calendar {
+      height: 21px;
+      background: repeating-linear-gradient(to right, #ced8d6 0 1px, transparent 1px 8.3333%), #e7eee9;
+      position: relative;
+      border-radius: 4px;
+    }
+    .calendar i {
+      position: absolute;
+      transform: translateX(-50%);
+      width: 7px;
+      height: 100%;
+      border-radius: 3px;
+      cursor: grab;
+    }
+    .mission {
+      padding: 11px 16px;
+    }
+    .mission.selected:focus-visible { outline-width: 1px; }
+    .mission:first-child {
+      margin-top: 0;
+    }
+    #rail .inset {
+      gap: 9px;
+    }
+    #rail select {
+      margin-top: 3px;
+    }
+    #modal .mission {
+      min-height: 40px;
+    }
+    #modal > .stack {
+      gap: 11px;
+    }
+    @media (max-width: 1100px) {
+      #caption {
+        display: none;
+      }
+      #rail {
+        padding: 17px;
+      }
+    }
+    @media (max-width: 1000px) {
+      #field {
+        height: calc(100vh - 65px);
+      }
+    }
+  </style>
+  <body>
+    <div id="app"></div>
+    <dialog id="modal"></dialog>
+    <script src="../assets/three-187.js"></script>
+    <script src="../assets/world-kit.js"></script>
+    <script src="../assets/ui.js"></script>
+    <script src="engine.js"></script>
+    <script>
+      const types = ["Well pads", "Tank batteries", "Compressor stations", "Pipelines"],
+        methods = {
+          ogi: "OGI crews",
+          drone: "Drone",
+          aircraft: "Aircraft",
+          monitor: "Monitor",
+          satellite: "Satellite",
+        },
+        money = (v) => "$" + Math.round(v).toLocaleString("en-US"),
+        ton = (v) => v.toFixed(1) + " t",
+        disclaimer = "Illustrative numbers for training. Results are not for regulatory use.";
+      let D,
+        P,
+        assets,
+        config = 1,
+        seed = 1,
+        custom = {},
+        map,
+        detail,
+        groups,
+        filter = "all",
+        age = false,
+        lasso = false,
+        polygon = [],
+        programYear,
+        standardYear,
+        noneYear,
+        rows,
+        job = 0,
+        stage = "planning",
+        week = 0,
+        from = 0,
+        playing = false,
+        speed = 1,
+        last = 0,
+        hovered,
+        routeDrag,
+        chosenGroup = 0,
+        chosenMethod = "ogi",
+        frequency = 1,
+        projection = [],
+        colors = ["#b65b18", "#307982", "#293d54", "#88603d"];
+      const nameOf = (a) => ["Pad", "Battery", "Station", "Line"][a.t] + " " + (a.id + 1);
+      function briefing(config = D.index, draft = seed) {
+        let c = makeData(config),
+          s = c.scenarios[config];
+        modal(
+          `<div class="between"><img class="wordmark" style="margin: 0 0 12px" src="../assets/Highwood_FullLogo_Dark.png" alt="Highwood Emissions Management"><span class="tag">South Field · ${c.counts.slice(0, 3).reduce((a, b) => a + b)} sites</span></div><h2>LDAR Program Commander</h2>
+ <p>Choose who surveys each site and how often. Watch one year unfold, then compare your strategy across 30 identical sets of leaks.</p>
+ <div class="stack">${c.scenarios.map(([n, b, g], i) => `<button ${i === config ? "autofocus" : ""} class="mission between ${i === config ? "selected" : ""}" onclick="briefing(${i},+$('seedInput').value)"><span>${n}</span><small>${money(b)}</small></button>`).join("")}</div>
+ <div class="banner">${s[2]}</div>${config === 4 ? ["frequency", "spread", "price", "crews"].map((k, i) => `<label class="between">${["Leak frequency", "Size spread", "Price multiplier", "Crews"][i]}<input type="range" min="${[0.2, 2, 0.4, 1][i]}" max="${[2, 6, 2, 6][i]}" step="${[0.05, 0.1, 0.1, 1][i]}" value="${custom[k] ?? [0.965, 4, 1, 2][i]}" oninput="custom.${k}=+this.value;this.nextElementSibling.textContent=this.value"><span>${custom[k] ?? [0.965, 4, 1, 2][i]}</span></label>`).join("") : ""}
+ <small>The Standard Rule surveys pads once, batteries twice and stations four times a year by OGI, plus one pipeline flight. Two crews and about $330,000 a year in the full field.</small>
+ <div class="between"><label>Seed <input type="number" style="width:95px" id="seedInput" min="1" value="${draft}"></label>${btn("Plan the year " + arrow, "init(" + config + ")", "primary bigbtn")}</div><small>${disclaimer}</small>`,
+          540,
+        );
+      }
+      function init(choice) {
+        if (choice !== undefined) {
+          config = choice;
+          seed = Math.min(2147483600, Math.max(1, Math.floor(+$("seedInput").value || 1)));
+        }
+        job++;
+        dismiss();
+        D = makeData(config, config === 4 ? custom : {});
+        assets = D.field.sites.concat(D.field.pipelines);
+        P = { groups: [] };
+        stage = "planning";
+        week = from = 0;
+        rows = null;
+        age = lasso = playing = false;
+        filter = "all";
+        polygon = [];
+        chosenGroup = 0;
+        chosenMethod = "ogi";
+        frequency = 1;
+        groups = [
+          ...types.map((n, t) => [n, assets.filter((a) => a.t === t).map((a) => a.id)]),
+          ["Built before 2000", assets.filter((a) => a.built < 2000).map((a) => a.id)],
+          ["All sites", D.field.sites.map((a) => a.id)],
+          ["Whole field", assets.map((a) => a.id)],
+        ];
+        $("app").innerHTML =
+          header(
+            "LDAR Program Commander",
+            btn("How to play", "guide()", "plain") +
+              btn("Scenarios", "briefing()") +
+              '<a class="btn" href="../index.html">' +
+              back +
+              " All games</a>",
+          ) +
+          `<main id="field"><section id="map"><canvas id="terrain"></canvas><canvas id="overlay"></canvas><div class="tools row"><select onchange="filter=this.value;refreshMap()">${opts([["all", "All assets"], ...types.map((s, i) => [i, s])])}</select><label class="tag"><input type="checkbox" onchange="age=this.checked;refreshMap()"> Pre-2000</label><button id="lasso" onclick="toggleLasso()">${svg("M6 16C0 12 3 4 12 4s13 10 3 13c-3 1-7 0-7-2s5-2 4 1-6 6-9 4")} Lasso</button></div>
+ <div id="tip" hidden></div><div id="legend"></div><div id="caption"></div></section><aside id="rail" class="stack scroll"></aside></main>`;
+        makeMap();
+        builder();
+      }
+      function guide() {
+        modal(
+          "<h2>Planning guide</h2><p>Choose a group or draw a lasso on the map. Add several methods for the same sites. Drag orange launches to reschedule. Shaded bars show field time. Overlaps on the same launch merge. OGI crews cover 4 pads, 2 batteries or 1 station per day. One drone team covers 8 sites daily. Each team works 220 days. Flights take up to two days.</p><table>" +
+            [
+              [
+                "OGI",
+                "$500 / $800 / $2,000 per pad, battery or station. Detects 80% from 0.05 kg/h and 95% from 1.",
+              ],
+              ["Drone", "$300 per site. 90% from 0.5 kg/h. Half a crew slot for follow-up."],
+              ["Aircraft", "$100 per site, $200 per segment. Minimum $15,000 per campaign. 90% from 3 kg/h."],
+              ["Monitor", "$12,000 per site. Alerts after three days at 1 kg/h or higher."],
+              ["Satellite", "$25,000 per field. Weekly from 100 kg/h, with a 60% clear-sky chance."],
+            ]
+              .map(([k, v]) => "<tr><td>" + k + "</td><td>" + v + "</td></tr>")
+              .join("") +
+            "</table><p>Budget for repairs ($600 per attempt) and site alerts. OGI crews have 30 days to follow up. A scheduled OGI visit also clears a pending alert. Pipeline detections are tagged directly. Prices here are before Free play multipliers. After the year, explore missed leaks and compare 30 paired years. Stars start at 55, 70 and 85 points. Beat the Standard Rule requires equivalent methane at a lower median cost. Old field requires equivalence. Stay within the median budget for stars.</p>" +
+            btn("Got it", "dismiss()", "primary"),
+          610,
+        );
+      }
+      function makeMap() {
+        if (map) {
+          map.land.material.map.dispose();
+          map.renderer.dispose();
+        }
+        K.reset();
+        let el = $("terrain"),
+          renderer = new THREE.WebGLRenderer({ canvas: el, antialias: true }),
+          scene = new THREE.Scene(),
+          cam = new THREE.OrthographicCamera(-23, 23, 22, -22, 0.1, 220);
+        map = { renderer, scene, cam };
+        cam.position.set(0, 71, 44);
+        cam.lookAt(0, 0, 0);
+        cam.updateMatrixWorld();
+        scene.background = new THREE.Color(0xd6d5a5);
+        let sun = new THREE.DirectionalLight(0xffefd4, 2.38);
+        sun.position.set(19, 29, 8);
+        scene.add(sun, new THREE.HemisphereLight(0xfaffff, 0xbfb69b, 2));
+        // Draw the land cover and access roads once. Site models remain true 3D.
+        let tex = document.createElement("canvas");
+        tex.width = tex.height = 2048;
+        let g = tex.getContext("2d"),
+          rng = 473,
+          rand = () => (rng = (Math.imul(1664525, rng) + 1013904223) >>> 0) / 4294967296;
+        g.fillStyle = "#cecb99";
+        g.fillRect(0, 0, 2048, 2048);
+        g.translate(1024, 1024);
+        g.scale(32, 32);
+        for (let i = 0; i < 4800; i++) {
+          g.fillStyle = ["#c0c493", "#c9cd9e", "#c7c48b", "#e0d6a2", "#babc86", "#c6c18e"][i % 6];
+          g.globalAlpha = 0.38;
+          g.beginPath();
+          g.ellipse(
+            rand() * 64 - 32,
+            rand() * 64 - 32,
+            rand() * 4 + 0.2,
+            rand() * 2 + 0.1,
+            rand(),
+            0,
+            Math.PI * 2,
+          );
+          g.fill();
+        }
+        g.globalAlpha = 1;
+        for (let i = 0; i < 3; i++) {
+          g.beginPath();
+          for (let j = -33; j < 34; j += 0.15)
+            g.lineTo(j, -8 + 0.49 * j + 1.28 * Math.sin(j * 0.6) + 0.3 * Math.sin(j * 1.6));
+          g.lineWidth = [2.1, 1.23, 0.76][i];
+          g.strokeStyle = ["#87a571", "#dcd3a4", "#78b3bb"][i];
+          g.stroke();
+        }
+        for (let j = 0; j < 2700; j++) {
+          let x = rand() * 64 - 32,
+            z =
+              rand() > 0.32
+                ? -8 +
+                  0.49 * x +
+                  1.28 * Math.sin(x * 0.6) +
+                  0.3 * Math.sin(x * 1.6) +
+                  (rand() > 0.5 ? 1 : -1) * (0.7 + rand() * 0.8)
+                : rand() * 64 - 32;
+          g.fillStyle = ["#718c59", "#8d9c5b", "#6b8559"][j % 3];
+          g.beginPath();
+          g.arc(x, z, 0.02 + rand() * 0.15, 0, 7);
+          g.fill();
+        }
+        for (let n of [0, 1]) {
+          g.lineWidth = n ? 0.105 : 0.2;
+          g.strokeStyle = n ? "#f1e5c0" : "#bcb082";
+          g.beginPath();
+          for (let x = -25; x <= 25; x += 5) {
+            g.moveTo(x, -30);
+            g.lineTo(x, 30);
+            g.moveTo(-28, x);
+            g.lineTo(28, x);
+          }
+          for (let a of D.field.sites) {
+            g.moveTo(a.x, a.y);
+            g.lineTo(5 * Math.round(a.x / 5), a.y);
+          }
+          g.stroke();
+        }
+        let texture = new THREE.CanvasTexture(tex);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        let land = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), new THREE.MeshBasicMaterial({ map: texture }));
+        land.rotation.x = -Math.PI / 2;
+        scene.add(land);
+        let items = K.group(scene),
+          tokens = D.field.sites.map((a) => {
+            let m = K.createSite(a.kitType, { detail: "map" }).group;
+            m.position.set(a.x, 0.06, a.y);
+            m.rotation.y = 0.5;
+            m.scale.setScalar(config === 0 ? 0.91 : 0.63);
+            items.add(m);
+            return m;
+          });
+        map.lines = [];
+        for (let a of D.field.pipelines) {
+          let p = assets[a.fromSite],
+            q = assets[a.toSite];
+          map.lines.push(K.line(items, [p.x, 0.05, p.y], [q.x, 0.05, q.y], 0.047, 0x955e32));
+        }
+        map.tokens = tokens;
+        map.items = items;
+        map.land = land;
+        let overlay = $("overlay");
+        overlay.onpointerdown = (e) => {
+          if (lasso) {
+            overlay.setPointerCapture(e.pointerId);
+            polygon = [[e.offsetX, e.offsetY]];
+          }
+        };
+        overlay.onpointermove = (e) => {
+          if (lasso && polygon.length) {
+            polygon.push([e.offsetX, e.offsetY]);
+            return;
+          }
+          let a = nearest(e);
+          hovered = a;
+          $("tip").hidden = !a;
+          if (a) {
+            $("tip").textContent = nameOf(a) + " · " + (a.built || a.km.toFixed(1) + " km");
+            $("tip").style.left = Math.min(e.offsetX + 12, overlay.clientWidth - 175) + "px";
+            $("tip").style.top = e.offsetY + 14 + "px";
+          }
+        };
+        overlay.onpointerleave = () => {
+          $("tip").hidden = true;
+        };
+        overlay.onpointerup = (e) => {
+          if (lasso) {
+            let ids = assets.filter((a) => visible(a) && inside(projection[a.id])).map((a) => a.id);
+            if (ids.length) {
+              groups.push(["Selection " + (groups.length - 6), ids]);
+              chosenGroup = groups.length - 1;
+              builder();
+            } else toast("Draw around one or more sites.");
+            toggleLasso();
+          } else {
+            let a = nearest(e);
+            if (a) closeup(a);
+          }
+        };
+        refreshMap();
+      }
+      function visible(a) {
+        return (filter === "all" || a.t == filter) && (!age || a.built < 2000);
+      }
+      function refreshMap() {
+        if (!$("overlay")) return;
+        let w = ($("overlay").width = $("map").clientWidth),
+          h = ($("overlay").height = $("map").clientHeight),
+          ar = w / h,
+          unit = Math.max(22, 18 * ar);
+        let { renderer, cam, scene } = map;
+        Object.assign(cam, { left: -unit, right: unit, top: unit / ar, bottom: -unit / ar });
+        cam.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        map.tokens.forEach((m, i) => (m.visible = visible(assets[i])));
+        map.lines.forEach((m, i) => (m.visible = visible(D.field.pipelines[i])));
+        renderer.render(scene, cam);
+        projection = assets.map((a) => {
+          let v = K.V(a.x, 0.42, a.y).project(cam);
+          return [((v.x + 1) * w) / 2, ((1 - v.y) * h) / 2];
+        });
+      }
+      window.addEventListener("resize", refreshMap);
+      function nearest(e) {
+        let n = null,
+          d = 17;
+        for (let a of assets) {
+          if (!visible(a)) continue;
+          let [x, y] = projection[a.id],
+            l = Math.hypot(e.offsetX - x, e.offsetY - y);
+          if (l < d) {
+            n = a;
+            d = l;
+          }
+        }
+        if (d > 9)
+          for (let a of D.field.pipelines) {
+            if (!visible(a)) continue;
+            const [x, y] = projection[a.fromSite],
+              [u, v] = projection[a.toSite],
+              dx = u - x,
+              dy = v - y;
+            const t = Math.min(
+              1,
+              Math.max(0, ((e.offsetX - x) * dx + (e.offsetY - y) * dy) / (dx * dx + dy * dy)),
+            );
+            const dist = Math.hypot(e.offsetX - x - t * dx, e.offsetY - y - t * dy);
+            if (dist < Math.min(6, d)) {
+              d = dist;
+              n = a;
+            }
+          }
+        return n;
+      }
+      function inside([x, y]) {
+        let yes = false;
+        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+          let [a, b] = polygon[i],
+            [c, d] = polygon[j];
+          if (b > y !== d > y && x < a + ((y - b) * (c - a)) / (d - b)) yes = !yes;
+        }
+        return yes;
+      }
+      function toggleLasso() {
+        lasso = !lasso;
+        polygon = [];
+        $("lasso").classList.toggle("selected", lasso);
+        $("overlay").style.cursor = lasso ? "crosshair" : "pointer";
+      }
+      function closeup(a, selected) {
+        const results = stage === "results",
+          leaks = results ? programYear.leaks.filter((l) => l.site === a.id).sort((a, b) => b.kg - a.kg) : [];
+        const l = leaks.find((l) => l.key === selected) || leaks[0];
+        const survey = results ? programYear.visits.filter((v) => v.id === a.id) : [];
+        const status = l
+          ? l.foundBy
+            ? methods[l.foundBy] +
+              (a.t !== 3 && l.foundBy !== "ogi" ? " + OGI" : "") +
+              " · tagged day " +
+              (l.found + 1)
+            : "Missed"
+          : "";
+        const timeline = l
+          ? l.repaired !== null
+            ? "Repaired day " + (l.repaired + 1)
+            : l.maintenance < 365
+              ? "Routine maintenance day " + (l.maintenance + 1)
+              : "Open at year end"
+          : "";
+        const activeWindow = l ? survey.filter((v) => v.day >= l.start && v.day < l.maintenance) : [];
+        const notes =
+          l && !l.foundBy
+            ? l.kg === 0
+              ? "No active days this year."
+              : l.diagnosis ||
+                (!activeWindow.length
+                  ? "No field visit during this release. Check campaign timing."
+                  : "No confirmed detection during the release.")
+            : "";
+        modal(
+          `<div class="between"><h2>${nameOf(a)}</h2>${btn(closeIcon, "dismiss()", "icon plain")}</div>
+ <small>${a.built ? "Built " + a.built + " · " + K.names[a.kitType] : "Gathering line · " + a.km.toFixed(1) + " km · " + nameOf(assets[a.fromSite]) + " to " + nameOf(assets[a.toSite])}</small>
+ ${a.t !== 3 ? '<div class="view" style="height:36vh"><div id="stage"></div></div>' : ""}
+ ${
+   l
+     ? `<div class="wrap">${leaks.map((v, i) => btn(i + 1 + " · " + v.component, "closeup(assets[" + a.id + "]," + v.key + ")", v === l ? "selected" : "")).join("")}</div>
+ <div class="inset stack"><div class="between"><b>${l.rate.toFixed(2)} kg/h · ${l.intermittent ? "intermittent" : "continuous"}</b><b>${ton(l.kg / 1000)} emitted</b></div>
+ <div>Day ${l.start + 1} start · <b class="${l.foundBy ? "good" : "bad"}">${status}</b> · ${timeline}</div>
+ <svg viewBox="0 0 365 20" class="full"><rect y="6" width="365" height="8" fill="#d4ddd8"/><rect x="${l.start}" y="6" width="${(l.repaired ?? l.maintenance) - l.start}" height="8" fill="#bfc9c8"/>${(l.activeSpans || []).map(([u, v]) => '<rect x="' + u + '" y="6" width="' + (v - u) + '" height="8" fill="' + (l.foundBy ? "#13867a" : "#d34b37") + '"/>').join("")}${survey.map((v) => '<rect x="' + v.day + '" y="2" width="1.5" height="16" fill="#1d3848"><title>Day ' + (v.day + 1) + " · " + (methods[v.method] || "Follow-up") + "</title></rect>").join("")}</svg><small>Jan – Dec · Colour shows active days · ${survey.length} field visits · ${survey.filter((v) => l.activeSpans?.some(([a, b]) => a <= v.day && v.day < b)).length} during emissions</small>${notes ? "<b>" + notes + "</b>" : ""}</div>`
+     : results
+       ? "<p>No releases started here.</p>"
+       : "<p>Drag to orbit and scroll to inspect the layout.</p>"
+ }
+ ${stage === "planning" ? btn("Select this asset", "groups.push([nameOf(assets[" + a.id + "]),[" + a.id + "]]);chosenGroup=groups.length-1;dismiss();builder()", "primary") : ""}`,
+          760,
+        );
+        if (a.t !== 3) {
+          detail ??= createStage();
+          detail.load(a.kitType);
+          detail.radius = 36;
+          detail.target.set(0, 1, 0);
+          if (l?.kg > 0) {
+            const c = detail.site.get(l.component);
+            detail.target.copy(c.anchor);
+            detail.radius = 13;
+            detail.pitch = 0.45;
+            detail.yaw = 0.5;
+            detail.add(c, "methane", {
+              color: l.foundBy ? 0x12ab9a : 0xed2e1b,
+              size: Math.min(2.3, 0.72 + Math.sqrt(l.rate) * 0.38),
+            });
+          }
+        }
+      }
+      function metric(k, v) {
+        return '<div class="metric">' + k + "<b>" + v + "</b></div>";
+      }
+      function calendar(rule, i, plan) {
+        return (
+          '<div class="calendar" ondragover="event.preventDefault()" ondrop="dropDate(event,' +
+          i +
+          ')">' +
+          rule.weeks
+            .map((w) => {
+              const end = plan.windows.find((a) => a.method === rule.method && a.week === w)?.end ?? w;
+              return (
+                '<span style="position:absolute;top:4px;height:9px;background:#427a8060;left:' +
+                (w * 100) / 52 +
+                "%;width:" +
+                ((end - w + 1) * 100) / 52 +
+                '%"></span>'
+              );
+            })
+            .join("") +
+          rule.weeks
+            .map(
+              (w, j) =>
+                '<i title="Week ' +
+                (w + 1) +
+                '" draggable="' +
+                (w >= from) +
+                '" ondragstart="routeDrag=[' +
+                i +
+                "," +
+                j +
+                ']" style="left:' +
+                ((w + 0.5) / 52) * 100 +
+                "%;background:" +
+                (w < from ? "#abb5ba" : "#e8590c") +
+                '"></i>',
+            )
+            .join("") +
+          "</div>"
+        );
+      }
+      function dropDate(e, i) {
+        e.preventDefault();
+        if (!routeDrag || routeDrag[0] !== i) return;
+        let r = e.currentTarget.getBoundingClientRect(),
+          w = Math.min(51, Math.max(from, Math.floor(((e.clientX - r.x) / r.width) * 52))),
+          a = P.groups[i].methods[0].weeks;
+        if (a[routeDrag[1]] >= from && !a.includes(w)) a[routeDrag[1]] = w;
+        routeDrag = null;
+        builder();
+      }
+      function legend() {
+        $("legend").innerHTML =
+          stage === "results"
+            ? '<b>Year X-ray</b> &nbsp; <span class="bad">● Missed</span> &nbsp; <span class="good">● Found</span> · size by tonnes'
+            : "<b>South Field</b> &nbsp; " +
+              D.counts
+                .map(
+                  (n, i) =>
+                    '<span style="color:' +
+                    colors[i] +
+                    '">● ' +
+                    n +
+                    " " +
+                    ["pads", "batteries", "stations", "lines"][i] +
+                    "</span>",
+                )
+                .join(" &nbsp; ");
+        $("lasso").hidden = stage !== "planning";
+        $("caption").textContent = D.scenarios[config][0] + "   /   Seed " + seed;
+      }
+      const paidTo = (day) => programYear.events.reduce((sum, e) => sum + (e.day < day ? e.cost || 0 : 0), 0);
+      function builder() {
+        legend();
+        let p = planCost(D, P),
+          allowed = Object.keys(methods).filter((k) => config !== 0 || ["ogi", "aircraft"].includes(k)),
+          locked = from > 0,
+          once = ["satellite", "monitor"].includes(chosenMethod),
+          g = groups[chosenGroup],
+          extra = locked ? paidTo(from * 7) : 0,
+          total = p.cost + extra;
+        if (locked && total > D.budget && P.groups.some((g) => g.methods[0].weeks.some((w) => w >= from)))
+          p.errors.push("Reduce future visits to fit the remaining budget.");
+        if (locked) allowed = allowed.filter((k) => !["satellite", "monitor"].includes(k));
+        $("rail").innerHTML =
+          `<div class="between"><h2>${locked ? "Quarter review" : "Survey plan"}</h2><span class="tag">${D.crews} crews</span></div>
+ <div class="between"><b>${money(total)} committed</b><small>of ${money(D.budget)}</small></div><div class="meter"><i style="width:${Math.min(100, (total / D.budget) * 100)}%"></i></div>
+ <div class="between small"><span>${p.crew + (locked ? programYear.visits.reduce((n, v) => n + (v.day < from * 7 ? v.days || 0 : 0), 0) : 0)} / ${D.crews * 220} crew-days</span><span>${p.monitors.size} / 30 monitors</span><span>${p.drone} drone visits</span></div>
+ ${config === 0 ? '<div class="banner">' + (P.groups.length ? "Add an aircraft route or start playback. Watch for follow-up visits." : "Choose all well pads, leave OGI selected and add one visit.") + "</div>" : ""}
+ ${locked ? `<div class="banner">Through W${from} · ${ton(programYear.weekly.slice(0, from).reduce((a, b) => a + b, 0))} vs ${ton(standardYear.weekly.slice(0, from).reduce((a, b) => a + b, 0))} rule<br>${programYear.events.filter((e) => e.day < from * 7 && e.kind === "found").length} tagged · ${money(extra)} in follow-ups and repairs included. Past launches and subscriptions locked.</div>` : ""}
+ <div class="stack inset"><label>Site group<select class="full" onchange="chosenGroup=+this.value;builder()">${opts(
+   groups.map(([n, ids], i) => [i, n + " · " + ids.length]),
+   chosenGroup,
+ )}</select></label>
+ <div class="row"><label class="grow">Method<select class="full" onchange="chosenMethod=this.value;builder()">${opts(
+   allowed.map((k) => [k, methods[k]]),
+   chosenMethod,
+ )}</select></label><label>${once ? "Term" : "Visits"}<select class="full" onchange="frequency=+this.value" ${once ? "disabled" : ""}>${
+   once
+     ? "<option>Annual</option>"
+     : opts(
+         Array.from({ length: 12 }, (_, i) => i + 1),
+         frequency,
+       )
+ }</select></label></div>
+ <small>${{ ogi: "0.05 kg/h · 4 pads, 2 batteries or 1 station per crew-day", drone: "0.5 kg/h · 8 sites/day · Half-price OGI follow-up", aircraft: "3 kg/h · Two-day flight · " + money(15000 * D.price) + " minimum", monitor: "1 kg/h for 3 days · " + money(12000 * D.price) + " per site", satellite: "100 kg/h · 60% clear sky · " + money(25000 * D.price) }[chosenMethod]}</small>
+ ${btn("+ Add to plan", "addPlan()", "dark")}${chosenMethod === "satellite" ? "<small>Weekly coverage across the entire field.</small>" : ""}</div>
+ <div class="between"><b>Calendar</b>${locked ? "" : btn("Load Standard Rule", "P=standardRule(D);builder()", "mini")}</div>
+ <small>Drag launch dates · Shading shows field time</small><div class="between small"><span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Dec</span></div>
+ ${P.groups.map(({ name, methods: [r] }, i) => `<div><div class="between"><small><b>${types[D.types.indexOf(name)] || name} · ${methods[r.method]}</b> ${r.weeks.length ? "× " + r.weeks.length : "Annual"}</small>${btn("×", "removePlan(" + i + ")", "mini plain")}</div>${r.weeks.length ? calendar(r, i, p) : ""}</div>`).join("") || "<p>Start with a group or load the baseline. Drag orange dates to reschedule.</p>"}
+ <div class="grow"></div><small>Follow-ups and repairs are billed as they occur. Leave room in the budget.</small>
+ ${p.errors.length ? '<div class="bad">' + p.errors.join(" · ") + "</div>" : ""}<button style="position:sticky;bottom:0;z-index:2;box-shadow:0 14px 0 10px #ffffff" class="primary bigbtn" ${p.errors.length ? "disabled" : ""} onclick="runYear()">${locked ? "Resume year" : "Run the year"} ${arrow}</button>`;
+      }
+      function addPlan() {
+        let [name, ids] = groups[chosenGroup],
+          method = chosenMethod;
+        if (method === "satellite") {
+          name = "Whole field";
+          ids = groups[6][1];
+        }
+        if (!["aircraft", "satellite"].includes(method)) ids = ids.filter((i) => assets[i].t !== 3);
+        if (!ids.length) return toast("Use aircraft or satellite for pipelines.");
+        const before = planCost(D, P);
+        P.groups.push({
+          name,
+          siteIds: ids,
+          methods: [{ method, weeks: ["satellite", "monitor"].includes(method) ? [] : weeksFor(frequency, from) }],
+        });
+        const after = planCost(D, P);
+        if (before.cost === after.cost && before.visits.length === after.visits.length) {
+          P.groups.pop();
+          return toast("Already covered on those dates. Change the group or frequency.");
+        }
+        tone();
+        builder();
+      }
+      function removePlan(i) {
+        let r = P.groups[i].methods[0];
+        if (from && ["monitor", "satellite"].includes(r.method)) return toast("Annual contracts are committed.");
+        r.weeks = r.weeks.filter((w) => w < from);
+        if (!r.weeks.length) P.groups.splice(i, 1);
+        builder();
+      }
+
+      function runYear() {
+        let plan = planCost(D, P);
+        if (
+          plan.errors.length ||
+          (from &&
+            plan.cost + paidTo(from * 7) > D.budget &&
+            P.groups.some((g) => g.methods[0].weeks.some((w) => w >= from)))
+        )
+          return;
+        if (lasso) toggleLasso();
+        map.plan = plan;
+        stage = "running";
+        programYear = simulateYear(D, P, seed);
+        standardYear = simulateYear({ ...D, crews: 2 }, standardRule(D), seed);
+        noneYear = simulateYear({ ...D, crews: 2 }, { groups: [] }, seed);
+        map.days = Array.from({ length: 365 }, () => ({}));
+        for (let v of programYear.visits) {
+          const k = v.method === "follow" ? "ogi" : v.method;
+          (map.days[v.day][k + v.unit] ??= { method: k, ids: [] }).ids.push(v.id);
+        }
+        playing = true;
+        rows = null;
+        let id = ++job;
+        compareYears(D, structuredClone(P), seed, (r) => {
+          if (job === id) {
+            rows = r;
+            if (stage === "results") resultPanel();
+          }
+        });
+        legend();
+        playback();
+        last = performance.now();
+        tone(430);
+      }
+      function curve(end = 52) {
+        let arrays = [programYear, standardYear].map((v) => {
+            let sum = 0;
+            return [0, ...v.weekly.map((t) => (sum += t))];
+          }),
+          max = Math.max(1, ...arrays.flatMap((a) => a.slice(0, end + 1)));
+        return (
+          '<svg class="full" viewBox="0 0 320 128"><path stroke="#ced5d0" d="M4 16H316M4 63H316M4 110H316"/>' +
+          arrays
+            .map(
+              (a, i) =>
+                '<polyline fill="none" stroke-linejoin="round" stroke-width="3" stroke="' +
+                (i ? "#797979" : "#28733a") +
+                '" points="' +
+                a
+                  .slice(0, end + 1)
+                  .map((n, j) => 4 + j * 6 + "," + (110 - (n / (max || 1)) * 94))
+                  .join(" ") +
+                '"/>',
+            )
+            .join("") +
+          '<text x="4" y="126" font-size="10">Jan</text><text x="290" y="126" font-size="10">Dec</text></svg><small><b class="accent">● Your plan</b> &nbsp; ● Standard Rule · ' +
+          ton(max) +
+          " scale</small>"
+        );
+      }
+      function playback() {
+        $("rail").scrollTop = 0;
+        $("rail").innerHTML =
+          '<div class="eyebrow">Year in progress</div><h2 id="week"></h2><div class="meter"><i id="prog"></i></div><div class="row">' +
+          btn(playing ? "Pause" : "Resume", "playing=!playing;playback()", "dark grow") +
+          [0.5, 1, 3]
+            .map((v) => btn(v + "×", "speed=" + v + ";playback()", speed === v ? "selected" : ""))
+            .join("") +
+          "</div>" +
+          btn(
+            "Skip to " + ([2, 3].includes(config) && week < 39 ? "quarter end" : "results") + " " + arrow,
+            "advance(52)",
+            "plain mini",
+          ) +
+          '<div id="live" class="stack"></div>';
+        updateLive();
+      }
+      function updateLive() {
+        let w = Math.floor(week),
+          sum = (r) => r.weekly.slice(0, w).reduce((a, b) => a + b, 0);
+        $("week").textContent = "Week " + Math.min(w + 1, 52) + " / 52";
+        $("prog").style.width = (week / 52) * 100 + "%";
+        let day = Math.floor(week * 7),
+          past = programYear.events.filter((e) => e.day <= day);
+        $("live").innerHTML =
+          '<div class="two">' +
+          metric("Your methane", ton(sum(programYear))) +
+          metric("Standard Rule", ton(sum(standardYear))) +
+          "</div>" +
+          curve(w) +
+          '<hr><div class="two">' +
+          metric("Found", past.filter((e) => e.kind === "found").length) +
+          metric("Repaired", past.filter((e) => e.kind === "repair").length) +
+          "</div><small>" +
+          money(map.plan.cost + paidTo(day + 1)) +
+          " committed incl. field costs · " +
+          programYear.visits.filter((v) => v.day <= day).length +
+          " visits</small><h3>Field log · Day " +
+          (day + 1) +
+          "</h3>" +
+          past
+            .slice(-5)
+            .reverse()
+            .map(
+              (e) =>
+                "<small>D" +
+                (e.day + 1) +
+                " · " +
+                nameOf(assets[e.id]) +
+                " · " +
+                {
+                  found:
+                    methods[e.method] +
+                    (e.method !== "ogi" && assets[e.id].t !== 3 ? " + OGI" : "") +
+                    " tagged " +
+                    e.component +
+                    " · " +
+                    e.rate?.toFixed(2) +
+                    " kg/h",
+                  follow: "OGI follow-up",
+                  alert: methods[e.method] + " alert",
+                  retry: "Repair failed",
+                  repair: "Repaired",
+                  maintenance: "Routine maintenance",
+                  expired: "Alert expired",
+                  combined: "Alert checked on route",
+                }[e.kind] +
+                (e.cost ? " · " + money(e.cost) : "") +
+                "</small>",
+            )
+            .join("");
+      }
+      function advance(amount) {
+        let w = week,
+          stop = [2, 3].includes(config) ? from + 13 : 52;
+        week = Math.min(stop, week + Math.max(0, amount));
+        if (week >= 52) {
+          playing = false;
+          stage = "results";
+          map.history = new Map();
+          for (let l of programYear.leaks) {
+            if (!map.history.has(l.site)) map.history.set(l.site, { total: 0, miss: 0, count: 0 });
+            const h = map.history.get(l.site);
+            h.total += l.kg;
+            h.count++;
+            if (!l.foundBy) h.miss++;
+            h.method = l.foundBy;
+          }
+          $("rail").scrollTop = 0;
+          legend();
+          resultPanel();
+          tone(850, 0.4);
+          return;
+        }
+        if (week >= stop) {
+          from = stop;
+          $("rail").scrollTop = 0;
+          playing = false;
+          stage = "planning";
+          chosenMethod = "ogi";
+          builder();
+          tone(480);
+          return;
+        }
+        if (Math.floor(week * 7) !== Math.floor(w * 7)) updateLive();
+      }
+      function strip() {
+        let max = Math.max(1, ...rows.flatMap((r) => [r.player.t, r.rule.t]));
+        return (
+          '<svg viewBox="0 0 320 78" class="full">' +
+          ["player", "rule"]
+            .map(
+              (k, i) =>
+                '<text x="0" y="' +
+                (22 + i * 32) +
+                '" fill="#465565" font-size="11">' +
+                (i ? "Rule" : "Plan") +
+                '</text><path stroke="#dce1dc" d="M40 ' +
+                (18 + i * 32) +
+                'H315"/>' +
+                rows
+                  .map(
+                    (r, j) =>
+                      '<circle cx="' +
+                      (40 + (r[k].t / max) * 267) +
+                      '" cy="' +
+                      (18 + i * 32 + ((j % 5) - 2) * 3) +
+                      '" r="3.6" opacity=".7" fill="' +
+                      (i ? "#797979" : "#28733a") +
+                      '"><title>Seed ' +
+                      r.seed +
+                      " · " +
+                      ton(r[k].t) +
+                      "</title></circle>",
+                  )
+                  .join(""),
+            )
+            .join("") +
+          "</svg>"
+        );
+      }
+      function resultPanel() {
+        let r = programYear,
+          v = rows && verdict(rows),
+          won =
+            v &&
+            (config === 4 || v.cost <= D.budget) &&
+            (![1, 2].includes(config) || v.equivalent) &&
+            (config !== 1 || v.cost < v.standard),
+          stars = won ? (v.score >= 85 ? 3 : v.score >= 70 ? 2 : v.score >= 55 ? 1 : 0) : 0,
+          avoided = noneYear.methane - r.methane;
+        $("rail").innerHTML =
+          `<div class="between"><h2>Year-end X-ray</h2>${btn("Plan again", "again()", "mini")}</div>
+ <div class="three">${metric("Your plan", ton(r.methane)) + metric("Rule", ton(standardYear.methane)) + metric("No plan", ton(noneYear.methane))}</div>
+ <div class="between"><b>${money(r.cost)} total</b><small>${avoided > 0 ? money(r.cost / avoided) + " / t avoided" : "No avoided tonnes"}</small></div>
+ ${r.cost > D.budget ? '<div class="bad">Final spend exceeded budget by ' + money(r.cost - D.budget) + "</div>" : ""}
+ ${
+   v
+     ? `<div class="inset stack"><div class="between"><h3 class="${v.equivalent ? "good" : "bad"}">${v.equivalent ? "Equivalent" : "Not equivalent"}</h3><b>${v.score} / 100</b></div><div class="between"><span class="stars">${"★".repeat(stars) + "☆".repeat(3 - stars)}</span><small>${Math.round(100 * v.share)}% at or below rule</small></div><p>30-year medians · ${ton(v.t)} vs ${ton(v.base)}<br>${money(v.cost)} vs ${money(v.standard)}</p>${config === 1 ? `<b class="${won ? "good" : "bad"}">${won ? "Goal met · " + money(v.standard - v.cost) + " saved" : !v.equivalent ? "Reduce median emissions to match the rule." : "Match achieved. Now lower median cost."}</b>` : ""}${v.cost > D.budget && config !== 4 ? "<b class=bad>Median cost exceeds budget</b>" : ""}${strip()}</div>
+ <div class="row">${btn("Full results", "results()", "primary grow") + btn("Export CSV", "exportData()")}</div>`
+     : "<p>Comparing 30 paired years…</p>"
+ }
+ <h3>Largest missed releases</h3>${
+   r.leaks
+     .filter((l) => !l.foundBy && l.kg > 0)
+     .sort((a, b) => b.kg - a.kg)
+     .slice(0, 3)
+     .map((l) =>
+       btn(
+         nameOf(assets[l.site]) + " · " + ton(l.kg / 1000) + " →",
+         "closeup(assets[" + l.site + "]," + l.key + ")",
+         "mini",
+       ),
+     )
+     .join("") || "None"
+ }<small>Red includes any missed source. Numbers count releases at one site. Click to replay.</small>${curve()}<small>${disclaimer}</small>`;
+      }
+      function again() {
+        job++;
+        week = from = 0;
+        $("rail").scrollTop = 0;
+        stage = "planning";
+        chosenMethod = "ogi";
+        builder();
+      }
+      function results() {
+        const v = verdict(rows),
+          r = programYear;
+        function big(r) {
+          let a = r.leaks.filter((l) => l.rate >= 10),
+            b = a.filter((l) => l.foundBy);
+          return (
+            Math.round(a.reduce((v, l) => v + l.kg, 0) / (10 * r.methane || 1)) +
+            "% of methane · " +
+            (b.length
+              ? fmt(b.reduce((v, l) => v + l.found - l.start, 0) / b.length) + " days to find"
+              : "none found") +
+            " · " +
+            b.length +
+            " / " +
+            a.length +
+            " found"
+          );
+        }
+        modal(
+          `<div class="between"><h2>Program analysis</h2>${btn(closeIcon, "dismiss()", "icon plain")}</div><b>30-year median comparison</b>
+ <div class="three">${metric("Your methane", ton(v.t)) + metric("Standard Rule", ton(v.base)) + metric("Uncontrolled", ton(v.none))}</div>
+ <p>${Math.round(100 * v.reduction)}% reduction · ${money(v.cost)} vs ${money(v.standard)} · ${Math.round(v.share * 100)}% robustness</p>
+ <h3>Large releases · 10 kg/h or higher</h3><p>Plan · ${big(r)}<br>Rule · ${big(standardYear)}</p>
+ <h3>Seed ${seed} · Method breakdown</h3><table><tr><th>Method</th><th>Found</th><th>Unrepaired potential</th><th>Cost</th></tr>
+ ${Object.keys(methods)
+   .map((k) => {
+     let a = r.leaks.filter((l) => l.foundBy === k);
+     return (
+       "<tr><td>" +
+       methods[k] +
+       "</td><td>" +
+       a.length +
+       "</td><td>" +
+       ton(a.reduce((v, l) => v + l.potential, 0) / 1000) +
+       "</td><td>" +
+       money(r.costs[k]) +
+       "</td></tr>"
+     );
+   })
+   .join("")}</table>
+ <p>Repairs ${money(r.costs.repair)} · Extra crews ${money(r.costs.staff)} · ${r.crew} crew-days · ${r.unserved} expired alerts · ${r.outstanding} pending at year end</p><div style="max-width:470px">${curve()}</div><small>${disclaimer}</small>`,
+          720,
+        );
+      }
+      function exportData() {
+        csv("south-field-" + seed, [
+          ["Group", "Site IDs", "Method", "Weeks"],
+          ...P.groups.flatMap((g) =>
+            g.methods.map((m) => [g.name, g.siteIds.join(" "), m.method, m.weeks.map((w) => w + 1).join(" ")]),
+          ),
+          [],
+          ["Seed", "Plan t", "Standard t", "No plan t", "Plan cost", "Standard cost"],
+          ...rows.map((r) => [r.seed, r.player.t, r.rule.t, r.none.t, r.player.cost, r.rule.cost]),
+          [],
+          [
+            "Asset",
+            "Component",
+            "Start day",
+            "kg/h",
+            "Intermittent",
+            "Method",
+            "Found day",
+            "Repair day",
+            "kg emitted",
+            "Missed release review",
+          ],
+          ...programYear.leaks.map((l) => [
+            nameOf(assets[l.site]),
+            l.component,
+            l.start + 1,
+            l.rate,
+            l.intermittent,
+            l.foundBy,
+            l.found == null ? "" : l.found + 1,
+            l.repaired == null ? "" : l.repaired + 1,
+            l.kg,
+            l.foundBy ? "" : l.diagnosis || "No field visit during release",
+          ]),
+          [],
+          ["Day", "Asset", "Survey", "Team"],
+          ...programYear.visits.map((v) => [
+            v.day + 1,
+            nameOf(assets[v.id]),
+            methods[v.method] || "OGI follow-up",
+            v.unit + 1,
+          ]),
+        ]);
+      }
+      function overlay(t) {
+        let canvas = $("overlay"),
+          g = canvas.getContext("2d");
+        g.clearRect(0, 0, canvas.width, canvas.height);
+        function marker(id, color, r, text = "") {
+          if (!visible(assets[id])) return;
+          let [x, y] = projection[id];
+          g.beginPath();
+          g.arc(x, y, r, 0, 7);
+          g.fillStyle = color;
+          g.fill();
+          g.strokeStyle = "#fff";
+          g.lineWidth = 1.25;
+          g.stroke();
+          g.fillStyle = "#fff";
+          g.font = "500 10px Inter";
+          g.textAlign = "center";
+          g.fillText(text, x, y + 3);
+        }
+        if (stage === "planning") {
+          for (let id of new Set(P.groups.flatMap((g) => g.siteIds))) marker(id, "#19877933", 9);
+          if (polygon.length) {
+            g.beginPath();
+            for (let p of polygon) g.lineTo(...p);
+            g.fillStyle = "#fa752624";
+            g.strokeStyle = "#e8590c";
+            g.lineWidth = 2;
+            g.stroke();
+            g.fill();
+          }
+        } else if (stage === "results") {
+          for (let [id, h] of [...map.history].sort((a, b) => a[1].total - b[1].total))
+            marker(
+              id,
+              h.miss ? "#cf4431" : "#097a6d",
+              Math.min(18, 6 + Math.sqrt(h.total / 190)),
+              h.count > 1 ? String(h.count) : h.miss ? "×" : h.method[0].toUpperCase(),
+            );
+        } else {
+          const day = Math.floor(week * 7),
+            fraction = week * 7 - day;
+          for (let id of map.plan.monitors) marker(id, "#214f5b", 7, "M");
+          for (let l of programYear.leaks)
+            if (l.found !== null && l.found <= day && day < (l.repaired ?? l.maintenance))
+              marker(l.site, "#d75b12", Math.min(17, 7 + Math.sqrt(l.rate)), "!");
+          for (let e of programYear.events) {
+            if (e.day > day || day - e.day >= 4) continue;
+            if (e.kind === "repair") marker(e.id, "#168070", 9, "✓");
+            if (e.kind === "alert") marker(e.id, "#a85715", 9 + 3 * Math.sin(t * 8), "?");
+          }
+          for (let { ids, method: k } of Object.values(map.days[day])) {
+            let a = ids.filter((id) => visible(assets[id]));
+            if (!a.length) continue;
+            g.strokeStyle = "#173649aa";
+            g.lineWidth = 2;
+            g.beginPath();
+            a.forEach((i) => g.lineTo(...projection[i]));
+            g.stroke();
+            let u = fraction * Math.max(0, a.length - 1),
+              i = Math.floor(u),
+              [x, y] = projection[a[i]],
+              [x2, y2] = projection[a[i + 1] ?? a[i]];
+            g.save();
+            g.translate(x + (x2 - x) * (u - i), y + (y2 - y) * (u - i));
+            g.fillStyle = "#fff";
+            g.beginPath();
+            g.arc(0, 0, 14, 0, 7);
+            g.fill();
+            g.textAlign = "center";
+            g.font = "bold 21px Segoe UI Symbol";
+            g.fillStyle = "#153649";
+            g.fillText(k === "aircraft" ? "✈" : k === "drone" ? "✥" : "▣", 0, 6);
+            g.restore();
+          }
+        }
+      }
+      $("modal").oncancel = (e) => {
+        if (!D) e.preventDefault();
+      };
+      Promise.resolve().then(() => {
+        if (K.version !== "2.1.0") throw Error("Kit mismatch");
+        init();
+        briefing();
+        function frame(t) {
+          requestAnimationFrame(frame);
+          if (playing && !$("modal").open) advance((((t - last) * 52) / 60000) * speed);
+          last = t;
+          if (map) overlay(t * 0.001);
+          if (detail && $("modal").open && $("stage")) detail.draw(t * 0.001);
+        }
+        requestAnimationFrame(frame);
+      });
+    </script>
+  </body>
+</html>
